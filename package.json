@@ -1,0 +1,16 @@
+{
+  "name": "deuce99-tennis",
+  "version": "1.0.0",
+  "description": "DEUCE 99 — 3D Pixel Tennis Career Mobile Game",
+  "private": true,
+  "scripts": {
+    "prepare:www": "node -e \"const fs=require('fs'),p=require('path');fs.rmSync('www',{recursive:true,force:true});fs.mkdirSync('www/js',{recursive:true});for(const f of ['index.html','styles.css','manifest.json'])fs.copyFileSync(f,p.join('www',f));for(const f of fs.readdirSync('js'))fs.copyFileSync(p.join('js',f),p.join('www/js',f));\""
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}
