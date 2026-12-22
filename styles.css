@@ -1045,8 +1045,8 @@ canvas.pixel-portrait {
 .circle-shot-pad {
   pointer-events: auto;
   position: relative;
-  width: 165px;
-  height: 140px;
+  width: 185px;
+  height: 152px;
 }
 
 .circle-btn {
@@ -1081,19 +1081,19 @@ canvas.pixel-portrait {
 }
 
 .circle-btn.c-slice {
-  width: 56px;
-  height: 56px;
-  right: 88px;
-  bottom: 12px;
+  width: 58px;
+  height: 58px;
+  right: 102px;
+  bottom: 14px;
   background: radial-gradient(circle at 35% 30%, #38bdf8, #0369a1);
   font-size: 11px;
 }
 
 .circle-btn.c-lob {
-  width: 56px;
-  height: 56px;
-  right: 68px;
-  bottom: 76px;
+  width: 58px;
+  height: 58px;
+  right: 78px;
+  bottom: 84px;
   background: radial-gradient(circle at 35% 30%, #22c55e, #15803d);
   font-size: 11px;
 }
