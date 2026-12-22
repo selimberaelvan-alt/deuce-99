@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#080d1a" />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="apple-touch-icon" href="icon.png" />
@@ -264,36 +264,51 @@
     <section id="screen-match" class="hidden">
       <div class="match-shell">
         <div class="match-hud">
-          <div class="scoreboard">
-            <div class="sb-player">
-              <span id="hud-p-serve" class="serve-dot"></span>
-              <span id="hud-p-name" class="sb-name">OYUNCU</span>
-              <span id="hud-p-ovr" class="sb-ovr">55</span>
+          <!-- TV Broadcast Style Tennis Scorebug (Top-Left) -->
+          <div class="scoreboard" id="hud-scoreboard">
+            <div class="sb-accent"></div>
+            <div class="sb-rows">
+              <div class="sb-row sb-row-player">
+                <span id="hud-p-serve" class="serve-dot active"></span>
+                <span id="hud-p-name" class="sb-name">OYUNCU</span>
+                <span id="hud-p-ovr" class="sb-ovr">55</span>
+                <span id="hud-p-sets" class="sb-cell sb-cell-set hidden">0</span>
+                <span id="hud-p-games" class="sb-cell sb-cell-game">0</span>
+                <span id="hud-p-pts" class="sb-cell sb-cell-pts">0</span>
+              </div>
+              <div class="sb-row sb-row-opp">
+                <span id="hud-o-serve" class="serve-dot"></span>
+                <span id="hud-o-name" class="sb-name">RAKİP</span>
+                <span id="hud-o-ovr" class="sb-ovr">55</span>
+                <span id="hud-o-sets" class="sb-cell sb-cell-set hidden">0</span>
+                <span id="hud-o-games" class="sb-cell sb-cell-game">0</span>
+                <span id="hud-o-pts" class="sb-cell sb-cell-pts">0</span>
+              </div>
             </div>
-            <div class="sb-nums">
-              <span id="hud-sets" class="sb-sets hidden">SET 0-0</span>
-              <span id="hud-games">0 - 0</span>
-              <span id="hud-pts" class="sb-pts">(0 : 0)</span>
-            </div>
-            <div class="sb-player">
-              <span id="hud-o-serve" class="serve-dot hidden"></span>
-              <span id="hud-o-name" class="sb-name">RAKİP</span>
-              <span id="hud-o-ovr" class="sb-ovr">55</span>
-            </div>
+            <span id="hud-tb-tag" class="sb-tb-tag hidden">TB</span>
           </div>
 
+          <!-- Sleek Right-Side HUD: Grade + Stamina + Minimal Icon Controls -->
           <div class="hud-right">
-            <div class="stamina-wrap">
-              <span>ENERJİ <strong id="hud-stamina-txt">100%</strong></span>
-              <div class="stamina-track"><div id="hud-stamina-bar" class="stamina-fill" style="width:100%"></div></div>
+            <div class="hud-status-card">
+              <div class="stamina-wrap">
+                <div class="stamina-head">
+                  <span>⚡</span>
+                  <strong id="hud-stamina-txt">100%</strong>
+                </div>
+                <div class="stamina-track"><div id="hud-stamina-bar" class="stamina-fill" style="width:100%"></div></div>
+              </div>
+              <div id="hud-grade-pill" class="grade-pill">
+                <span id="hud-grade-val">C+</span>
+                <small>NOT</small>
+              </div>
             </div>
-            <div id="hud-grade-pill" class="grade-pill">
-              <small>NOT</small>
-              <span id="hud-grade-val">C+</span>
+
+            <div class="hud-actions">
+              <button id="btn-toggle-touch" class="hud-icon-btn" title="Dokunmatik / Sanal Joystick Göster-Gizle">📱</button>
+              <button id="btn-match-mute" class="hud-icon-btn" title="Sesi Aç/Kapat">🔊</button>
+              <button id="btn-match-pause" class="hud-icon-btn" title="Duraklat">⏸</button>
             </div>
-            <button id="btn-toggle-touch" class="btn btn-sm" title="Dokunmatik / Sanal Joystick Göster-Gizle">📱</button>
-            <button id="btn-match-mute" class="btn btn-sm">🔊</button>
-            <button id="btn-match-pause" class="btn btn-sm">⏸</button>
           </div>
         </div>
 
@@ -303,8 +318,10 @@
 
           <!-- BallSZN-Style Translucent Floating Mobile Controls Overlay -->
           <div id="touch-controls-bar" class="floating-touch-hud hidden">
-            <div id="virtual-joystick" class="vjoy-base" title="Sürükleyerek kontrol et">
-              <div id="virtual-joystick-knob" class="vjoy-knob"></div>
+            <div id="joystick-zone" class="vjoy-zone">
+              <div id="virtual-joystick" class="vjoy-base" title="Sürükleyerek kontrol et">
+                <div id="virtual-joystick-knob" class="vjoy-knob"></div>
+              </div>
             </div>
             <div class="circle-shot-pad">
               <button class="circle-btn c-lob touch-btn" data-vkey="lob"><span>LOB</span></button>
@@ -431,6 +448,8 @@
       <p style="color:var(--muted); margin-bottom:16px; font-size:14px;">Kısa bir mola. Devam etmeye hazır mısın?</p>
       <div style="display:flex; flex-direction:column; gap:10px;">
         <button id="btn-resume-match" class="btn btn-primary">▶ DEVAM ET</button>
+        <button id="btn-pause-joy-mode" class="btn btn-sm">🕹️ ANALOG: DİNAMİK (SERBEST)</button>
+        <button id="btn-pause-toggle-touch" class="btn btn-sm">📱 DOKUNMATİK KONTROLLER: AÇIK</button>
         <button id="btn-quit-match" class="btn btn-danger">🚪 MAÇTAN ÇIK</button>
       </div>
     </div>

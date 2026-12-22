@@ -566,27 +566,44 @@
   function updateMatchHud(h) {
     $('hud-p-name').textContent = h.pName;
     $('hud-o-name').textContent = h.oName;
-    $('hud-p-ovr').textContent = `${h.pOvr} OVR`;
-    $('hud-o-ovr').textContent = h.mode === 'drill' ? 'DRILL' : `${h.oOvr} OVR`;
+    $('hud-p-ovr').textContent = `${h.pOvr}`;
+    $('hud-o-ovr').textContent = h.mode === 'drill' ? 'DRILL' : `${h.oOvr}`;
+
+    const pSetsEl = $('hud-p-sets');
+    const oSetsEl = $('hud-o-sets');
+    const pGamesEl = $('hud-p-games');
+    const oGamesEl = $('hud-o-games');
+    const pPtsEl = $('hud-p-pts');
+    const oPtsEl = $('hud-o-pts');
+    const tbTag = $('hud-tb-tag');
 
     if (h.mode === 'drill') {
-      $('hud-sets').classList.add('hidden');
-      $('hud-games').textContent = `SKOR ${h.drill.score}`;
-      $('hud-pts').textContent = `TOP: ${h.drill.ballsLeft}`;
-      $('hud-p-serve').classList.add('hidden');
-      $('hud-o-serve').classList.add('hidden');
+      pSetsEl.classList.add('hidden');
+      oSetsEl.classList.add('hidden');
+      pGamesEl.classList.add('hidden');
+      oGamesEl.classList.add('hidden');
+      pPtsEl.textContent = `${h.drill.score}`;
+      oPtsEl.textContent = `x${h.drill.ballsLeft}`;
+      tbTag.classList.add('hidden');
+      $('hud-p-serve').classList.remove('active');
+      $('hud-o-serve').classList.remove('active');
     } else {
-      const setsEl = $('hud-sets');
-      if (h.setsToWin > 1) {
-        setsEl.classList.remove('hidden');
-        setsEl.textContent = `SET ${h.pSets}-${h.oSets}`;
-      } else {
-        setsEl.classList.add('hidden');
+      pGamesEl.classList.remove('hidden');
+      oGamesEl.classList.remove('hidden');
+      const showSets = h.setsToWin > 1;
+      pSetsEl.classList.toggle('hidden', !showSets);
+      oSetsEl.classList.toggle('hidden', !showSets);
+      if (showSets) {
+        pSetsEl.textContent = `${h.pSets}`;
+        oSetsEl.textContent = `${h.oSets}`;
       }
-      $('hud-games').textContent = `${h.pGames} - ${h.oGames}`;
-      $('hud-pts').textContent = h.tiebreak ? `[TB ${h.pPts}:${h.oPts}]` : `(${h.pPts} : ${h.oPts})`;
-      $('hud-p-serve').classList.toggle('hidden', h.server !== 'player');
-      $('hud-o-serve').classList.toggle('hidden', h.server !== 'opponent');
+      pGamesEl.textContent = `${h.pGames}`;
+      oGamesEl.textContent = `${h.oGames}`;
+      pPtsEl.textContent = `${h.pPts}`;
+      oPtsEl.textContent = `${h.oPts}`;
+      tbTag.classList.toggle('hidden', !h.tiebreak);
+      $('hud-p-serve').classList.toggle('active', h.server === 'player');
+      $('hud-o-serve').classList.toggle('active', h.server === 'opponent');
     }
 
     $('hud-stamina-txt').textContent = `${h.stamina}%`;
@@ -597,6 +614,7 @@
     const gPill = $('hud-grade-pill');
     gPill.style.borderColor = h.gradeColor;
     gPill.style.color = h.gradeColor;
+    gPill.style.boxShadow = `0 0 10px ${h.gradeColor}33`;
     $('hud-grade-val').textContent = h.grade;
 
     $('hud-commentary').textContent = h.commentary;
@@ -844,17 +862,27 @@
     const syncTouchBar = () => {
       const bar = $('touch-controls-bar');
       const btn = $('btn-toggle-touch');
+      const pauseBtn = $('btn-pause-toggle-touch');
       const kbdBar = document.querySelector('.controls-strip');
       if (bar) bar.classList.toggle('hidden', !touchMode);
       if (kbdBar) kbdBar.classList.toggle('hidden', touchMode);
-      if (btn) btn.style.borderColor = touchMode ? 'var(--green-bright)' : '#020617';
+      if (btn) btn.classList.toggle('active', touchMode);
+      if (pauseBtn) {
+        pauseBtn.textContent = touchMode
+          ? '📱 DOKUNMATİK KONTROLLER: AÇIK'
+          : '📱 DOKUNMATİK KONTROLLER: KAPALI';
+      }
     };
     syncTouchBar();
-    $('btn-toggle-touch').onclick = () => {
+    const toggleTouchControls = () => {
       CourtSZN.audio.playClick();
       touchMode = !touchMode;
       syncTouchBar();
     };
+    $('btn-toggle-touch').onclick = toggleTouchControls;
+    if ($('btn-pause-toggle-touch')) {
+      $('btn-pause-toggle-touch').onclick = toggleTouchControls;
+    }
 
     const syncMuteButtons = (muted) => {
       $('btn-hub-mute').textContent = muted ? '🔇 KAPALI' : '🔊 SES';
@@ -963,17 +991,46 @@
       btn.addEventListener('pointercancel', up);
     });
 
+    const joyZone = $('joystick-zone');
     const joyBase = $('virtual-joystick');
     const joyKnob = $('virtual-joystick-knob');
-    if (joyBase && joyKnob) {
-      let dragging = false;
-      const maxR = 22;
-      const updateJoy = (e) => {
-        const rect = joyBase.getBoundingClientRect();
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top + rect.height / 2;
-        let dx = e.clientX - cx;
-        let dy = e.clientY - cy;
+    const joyModeBtn = $('btn-pause-joy-mode');
+    if (joyZone && joyBase && joyKnob) {
+      let dynamicJoy = true;
+      try {
+        dynamicJoy = localStorage.getItem('deuce99_joy_mode') !== 'fixed';
+      } catch (_) {}
+
+      const syncJoyModeUI = () => {
+        joyZone.classList.toggle('joy-fixed', !dynamicJoy);
+        if (joyModeBtn) {
+          joyModeBtn.textContent = dynamicJoy
+            ? '🕹️ ANALOG: DİNAMİK (SERBEST)'
+            : '🕹️ ANALOG: SABİT (ERGONOMİK)';
+        }
+      };
+      syncJoyModeUI();
+
+      if (joyModeBtn) {
+        joyModeBtn.onclick = () => {
+          CourtSZN.audio.playClick();
+          dynamicJoy = !dynamicJoy;
+          try {
+            localStorage.setItem('deuce99_joy_mode', dynamicJoy ? 'dynamic' : 'fixed');
+          } catch (_) {}
+          resetJoy();
+          syncJoyModeUI();
+        };
+      }
+
+      let activePointerId = null;
+      let originX = 0;
+      let originY = 0;
+      const maxR = 34;
+
+      const updateJoy = (clientX, clientY) => {
+        let dx = clientX - originX;
+        let dy = clientY - originY;
         const dist = Math.hypot(dx, dy);
         if (dist > maxR) {
           dx = (dx / dist) * maxR;
@@ -982,22 +1039,68 @@
         joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
         if (engine) engine.setAnalogInput(dx / maxR, dy / maxR);
       };
+
       const resetJoy = () => {
-        dragging = false;
+        activePointerId = null;
+        joyBase.classList.remove('active');
+        joyBase.style.left = '';
+        joyBase.style.top = '';
+        joyBase.style.bottom = '';
         joyKnob.style.transform = 'translate(-50%, -50%)';
         if (engine) engine.setAnalogInput(0, 0);
       };
-      joyBase.addEventListener('pointerdown', (e) => {
+
+      const startJoy = (e, isDynamic) => {
+        if (activePointerId !== null) return;
         e.preventDefault();
-        dragging = true;
-        joyBase.setPointerCapture(e.pointerId);
-        updateJoy(e);
+        activePointerId = e.pointerId;
+        joyBase.classList.add('active');
+
+        if (isDynamic) {
+          const zRect = joyZone.getBoundingClientRect();
+          const baseR = joyBase.offsetWidth / 2 || 48;
+          const pad = baseR + 6;
+          const relX = Math.max(pad, Math.min(zRect.width - pad, e.clientX - zRect.left));
+          const relY = Math.max(pad, Math.min(zRect.height - pad, e.clientY - zRect.top));
+          joyBase.style.left = `${relX - baseR}px`;
+          joyBase.style.top = `${relY - baseR}px`;
+          joyBase.style.bottom = 'auto';
+          originX = zRect.left + relX;
+          originY = zRect.top + relY;
+          try { joyZone.setPointerCapture(e.pointerId); } catch (_) {}
+        } else {
+          const rect = joyBase.getBoundingClientRect();
+          originX = rect.left + rect.width / 2;
+          originY = rect.top + rect.height / 2;
+          try { joyBase.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        updateJoy(e.clientX, e.clientY);
+      };
+
+      const moveJoy = (e) => {
+        if (activePointerId !== e.pointerId) return;
+        e.preventDefault();
+        updateJoy(e.clientX, e.clientY);
+      };
+
+      const endJoy = (e) => {
+        if (activePointerId !== e.pointerId) return;
+        resetJoy();
+      };
+
+      joyZone.addEventListener('pointerdown', (e) => {
+        if (dynamicJoy) startJoy(e, true);
       });
-      joyBase.addEventListener('pointermove', (e) => {
-        if (dragging) updateJoy(e);
+      joyZone.addEventListener('pointermove', moveJoy);
+      joyZone.addEventListener('pointerup', endJoy);
+      joyZone.addEventListener('pointercancel', endJoy);
+
+      joyBase.addEventListener('pointerdown', (e) => {
+        if (!dynamicJoy) startJoy(e, false);
       });
-      joyBase.addEventListener('pointerup', resetJoy);
-      joyBase.addEventListener('pointercancel', resetJoy);
+      joyBase.addEventListener('pointermove', moveJoy);
+      joyBase.addEventListener('pointerup', endJoy);
+      joyBase.addEventListener('pointercancel', endJoy);
     }
   }
 
