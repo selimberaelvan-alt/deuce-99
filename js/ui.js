@@ -1,0 +1,958 @@
+// CourtSZN — UI Controller & Screen Flow
+(function (global) {
+  'use strict';
+
+  const CourtSZN = (global.CourtSZN = global.CourtSZN || {});
+  const $ = (id) => document.getElementById(id);
+
+  let career = null;
+  let engine = null;
+  let isQuickMatch = false;
+  let titleHeroRaf = null;
+  let touchMode = window.matchMedia && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 760);
+
+  // Creator working draft
+  const draft = {
+    archetypeId: 'all_court',
+    skin: '#f7d1b0',
+    hair: '#1b1b22',
+    shirt: '#3b82f6',
+    headband: '#facc15',
+  };
+
+  function ovrClass(ovr) {
+    if (ovr >= 90) return 'ovr-legend';
+    if (ovr >= 80) return 'ovr-purple';
+    if (ovr >= 70) return 'ovr-blue';
+    return 'ovr-bronze';
+  }
+
+  function showScreen(name) {
+    ['screen-title', 'screen-creator', 'screen-hub', 'screen-match'].forEach((id) => {
+      $(id).classList.toggle('hidden', id !== `screen-${name}`);
+    });
+    if (name === 'title') startTitleHero();
+    else stopTitleHero();
+  }
+
+  function startTitleHero() {
+    const canvas = $('title-hero-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    let t0 = performance.now();
+    const tick = (now) => {
+      const t = (now - t0) / 1000;
+      CourtSZN.sprites.updateCamera(Math.sin(t * 0.45) * 0.9, 0.15, 0.05);
+      CourtSZN.sprites.drawCourtEnvironment(ctx, CourtSZN.data.SURFACES.grass, t, 0.5, {
+        pGames: 2,
+        oGames: 2,
+        pPts: '40',
+        oPts: '40',
+        ledFlash: 'DEUCE 99',
+      });
+      CourtSZN.sprites.drawNet(ctx);
+      titleHeroRaf = requestAnimationFrame(tick);
+    };
+    stopTitleHero();
+    titleHeroRaf = requestAnimationFrame(tick);
+  }
+
+  function stopTitleHero() {
+    if (titleHeroRaf) {
+      cancelAnimationFrame(titleHeroRaf);
+      titleHeroRaf = null;
+    }
+  }
+
+  function initTitle() {
+    career = CourtSZN.state.loadCareer();
+    const contBtn = $('btn-continue-career');
+    if (career) {
+      const ovr = CourtSZN.state.calcOvr(CourtSZN.state.calcEffectiveStats(career));
+      contBtn.textContent = `▶ DEVAM ET: ${career.name} (${ovr} OVR • #${career.rank})`;
+      contBtn.classList.remove('hidden');
+    } else {
+      contBtn.classList.add('hidden');
+    }
+    showScreen('title');
+  }
+
+  // ==================== CREATOR ====================
+  function openCreator() {
+    const flagSel = $('select-player-flag');
+    flagSel.innerHTML = CourtSZN.data.APPEARANCE_PRESETS.flags
+      .map((f) => `<option value="${f.code}">${f.label}</option>`)
+      .join('');
+
+    renderArchetypes();
+    renderSwatches('swatches-skin', CourtSZN.data.APPEARANCE_PRESETS.skins, 'skin');
+    renderSwatches('swatches-hair', CourtSZN.data.APPEARANCE_PRESETS.hairs, 'hair');
+    renderSwatches('swatches-shirt', CourtSZN.data.APPEARANCE_PRESETS.shirts, 'shirt');
+    renderSwatches('swatches-headband', CourtSZN.data.APPEARANCE_PRESETS.headbands, 'headband');
+    updateCreatorPreview();
+    showScreen('creator');
+  }
+
+  function renderArchetypes() {
+    const wrap = $('creator-archetypes');
+    wrap.innerHTML = '';
+    CourtSZN.data.ARCHETYPES.forEach((arch) => {
+      const el = document.createElement('div');
+      el.className = `arch-card ${draft.archetypeId === arch.id ? 'selected' : ''}`;
+      el.innerHTML = `
+        <div class="arch-top">
+          <h4 style="color:${arch.color}">${arch.name}</h4>
+          <span class="pill">${arch.tag}</span>
+        </div>
+        <p>${arch.desc}</p>
+      `;
+      el.onclick = () => {
+        CourtSZN.audio.playClick();
+        draft.archetypeId = arch.id;
+        renderArchetypes();
+        updateCreatorPreview();
+      };
+      wrap.appendChild(el);
+    });
+  }
+
+  function renderSwatches(containerId, values, key) {
+    const wrap = $(containerId);
+    wrap.innerHTML = '';
+    values.forEach((val) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = `swatch ${draft[key] === val ? 'selected' : ''}`;
+      if (val === 'none') {
+        el.style.background = '#0f172a';
+        el.style.color = '#94a3b8';
+        el.textContent = '✕';
+      } else {
+        el.style.background = val;
+      }
+      el.onclick = () => {
+        CourtSZN.audio.playClick();
+        draft[key] = val;
+        renderSwatches(containerId, values, key);
+        updateCreatorPreview();
+      };
+      wrap.appendChild(el);
+    });
+  }
+
+  function updateCreatorPreview() {
+    const arch = CourtSZN.data.ARCHETYPES.find((a) => a.id === draft.archetypeId) || CourtSZN.data.ARCHETYPES[2];
+    const ovr = CourtSZN.state.calcOvr(arch.stats);
+    const badge = $('creator-ovr-badge');
+    badge.className = `ovr-badge ${ovrClass(ovr)}`;
+    badge.innerHTML = `${ovr}<small>OVR</small>`;
+
+    CourtSZN.sprites.renderPortrait($('creator-portrait'), draft, '#cbd5e1');
+
+    const statBox = $('creator-preview-stats');
+    statBox.innerHTML = CourtSZN.state.STAT_KEYS.map(
+      (k) => `<div class="mini-stat"><span>${CourtSZN.state.STAT_LABELS[k]}</span><span>${arch.stats[k]}</span></div>`
+    ).join('');
+  }
+
+  // ==================== MYCAREER HUB ====================
+  function openHub(activeTab = 'play') {
+    if (!career) career = CourtSZN.state.loadCareer();
+    if (!career) {
+      initTitle();
+      return;
+    }
+
+    renderHubSidebar();
+    renderPlayTab();
+    renderUpgradeTab();
+    renderShopTab();
+    renderRankingsTab();
+    renderLeagueTab();
+    switchHubTab(activeTab);
+    showScreen('hub');
+  }
+
+  function switchHubTab(tabName) {
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tab === tabName);
+    });
+    ['play', 'upgrade', 'shop', 'rankings', 'league'].forEach((t) => {
+      $(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+    });
+  }
+
+  function renderHubSidebar() {
+    const eff = CourtSZN.state.calcEffectiveStats(career);
+    const ovr = CourtSZN.state.calcOvr(eff);
+    const tier = CourtSZN.data.TIERS[career.tier] || CourtSZN.data.TIERS[0];
+    const racket = CourtSZN.data.RACKETS.find((r) => r.id === career.equippedRacket) || CourtSZN.data.RACKETS[0];
+
+    $('hub-coins').textContent = career.coins;
+    $('hub-sp').textContent = career.sp;
+    $('hub-player-name').textContent = `${career.name}`;
+    $('hub-player-arch').textContent = `${career.archetypeName} • ${career.flag}`;
+    $('hub-tier-pill').textContent = tier.name;
+    $('hub-tier-pill').style.borderColor = tier.color;
+    $('hub-tier-pill').style.color = tier.color;
+
+    const badge = $('hub-ovr-badge');
+    badge.className = `ovr-badge ${ovrClass(ovr)}`;
+    badge.innerHTML = `${ovr}<small>OVR</small>`;
+
+    $('hub-rank').textContent = `#${career.rank}`;
+    $('hub-record').textContent = `${career.wins} - ${career.losses}`;
+    $('hub-season').textContent = `S${career.season} • H${career.week}`;
+    $('hub-trophies').textContent = `🏆 ${career.trophies.length}`;
+    $('hub-streak').textContent = `${career.winStreak}🔥`;
+
+    CourtSZN.sprites.renderPortrait($('hub-portrait'), career.appearance, racket.color);
+
+    $('hub-mini-stats').innerHTML = CourtSZN.state.STAT_KEYS.map((k) => {
+      const base = career.stats[k];
+      const total = eff[k];
+      const bonusTxt = total > base ? `<em style="color:var(--green-bright); font-style:normal"> (+${total - base})</em>` : '';
+      return `<div class="mini-stat"><span>${CourtSZN.state.STAT_LABELS[k]}</span><span>${total}${bonusTxt}</span></div>`;
+    }).join('');
+  }
+
+  function renderPlayTab() {
+    const tier = CourtSZN.data.TIERS[career.tier] || CourtSZN.data.TIERS[0];
+    const surface = CourtSZN.data.SURFACES[tier.surface];
+
+    $('hub-tier-banner').innerHTML = `
+      <div>
+        <div style="font-size:12px; color:${tier.color}; font-weight:700;">AKTİF LİG • ${surface.name.toUpperCase()}</div>
+        <h3 style="font-size:18px;">${tier.name}</h3>
+        <div style="font-size:13px; color:var(--muted);">${tier.desc}</div>
+      </div>
+      <div style="text-align:right;">
+        <div class="pill" style="color:var(--gold)">Ödül: ~${tier.rewardCoins} Coin / ${tier.rewardSp} SP</div>
+        <div style="font-size:12px; color:var(--muted); margin-top:4px;">Terfi Hedefi: İlk #${tier.targetRank} veya Kupa</div>
+      </div>
+    `;
+
+    // Tournament progress display
+    const tp = career.tournamentProgress;
+    const roundNames = ['Çeyrek Final', 'Yarı Final', 'FİNAL'];
+    const bracketEl = $('tourn-bracket-status');
+    const tournBtn = $('btn-play-tournament');
+
+    if (tp && tp.active) {
+      const curRival = CourtSZN.data.RIVALS.find((r) => r.id === tp.opponents[tp.round]);
+      $('tourn-desc').textContent = `Turnuva devam ediyor! Sıradaki rakip: ${curRival ? curRival.name : 'Rakip'} (${curRival ? curRival.ovr : '?'} OVR)`;
+      bracketEl.innerHTML = roundNames
+        .map((rn, idx) => {
+          const st = idx < tp.round ? '✅' : idx === tp.round ? '▶' : '🔒';
+          const col = idx === tp.round ? 'var(--gold)' : idx < tp.round ? 'var(--green-bright)' : 'var(--muted)';
+          return `<span class="pill" style="color:${col}">${st} ${rn}</span>`;
+        })
+        .join('');
+      tournBtn.textContent = `🏆 ${roundNames[tp.round].toUpperCase()} OYNA`;
+    } else {
+      $('tourn-desc').textContent = `${tier.tournamentName}: 3 maç üst üste kazan, kupayı kaldır ve üst lige yüksel!`;
+      bracketEl.innerHTML = `<span class="pill">${tier.tournamentName}</span><span class="pill" style="color:var(--gold)">+${Math.round(tier.rewardCoins * 0.8)} Kupa Bonusu</span>`;
+      tournBtn.textContent = '🏆 TURNUVAYA GİR';
+    }
+
+    // 4 Grand Slams Grid
+    const slamsGrid = $('hub-slams-grid');
+    if (slamsGrid) {
+      slamsGrid.innerHTML = CourtSZN.data.GRAND_SLAMS.map((sl) => {
+        const won = career.trophies.some((tr) => tr.name === sl.name);
+        return `
+          <div class="slam-card" style="border-color:${won ? 'var(--gold)' : 'var(--border)'}">
+            <div>
+              <div style="font-size:10px; color:${sl.color}; font-weight:700;">${sl.tag}</div>
+              <div style="font-size:13px; font-weight:700; margin-top:2px;">${won ? '🏆 ' : ''}${sl.name}</div>
+            </div>
+            <button class="btn btn-sm ${career.tier >= 3 ? 'btn-gold' : ''}" data-slam="${sl.id}" style="width:100%">
+              ${career.tier >= 3 ? '▶ OYNA' : '🔒 MASTERS+'}
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      slamsGrid.querySelectorAll('button[data-slam]').forEach((btn) => {
+        btn.onclick = () => {
+          const slId = btn.dataset.slam;
+          if (career.tier < 3) {
+            alert('Grand Slam turnuvaları Masters 1000 liginde açılır! Hemen denemek için Ana Menü → Hızlı Maç kullanabilirsin.');
+            return;
+          }
+          CourtSZN.audio.playClick();
+          CourtSZN.state.startTournament(career, 4, slId);
+          const tp = career.tournamentProgress;
+          const rival = CourtSZN.data.RIVALS.find((r) => r.id === tp.opponents[0]) || CourtSZN.data.RIVALS[20];
+          launchMatch({
+            mode: 'match',
+            rival,
+            surfaceId: tp.customSurface || 'grass',
+            gamesToWin: 4,
+            isTournament: true,
+            tournamentRound: 0,
+            quick: false,
+          });
+        };
+      });
+    }
+
+    $('hub-news-list').innerHTML = (career.news || []).map((n) => `<li>${n}</li>`).join('');
+  }
+
+  function renderRankingsTab() {
+    const wrap = $('rankings-list');
+    if (!wrap || !career) return;
+    const rows = CourtSZN.state.getWorldLeaderboard(career);
+    wrap.innerHTML = rows
+      .map((r) => {
+        const medal = r.rank === 1 ? '👑' : r.rank <= 3 ? '🏅' : '';
+        return `
+          <div class="rank-row ${r.isPlayer ? 'is-player' : ''}">
+            <strong style="color:${r.rank <= 5 ? 'var(--gold)' : 'var(--muted)'}">#${r.rank} ${medal}</strong>
+            <div>
+              <strong>${r.name}</strong> <span style="color:var(--muted); font-size:11px;">(${r.flag})</span>
+              ${r.isPlayer ? '<span class="pill" style="color:var(--green-bright); margin-left:4px; font-size:10px;">SEN</span>' : ''}
+            </div>
+            <div class="rank-style" style="color:var(--muted); font-size:12px;">${r.style}</div>
+            <div style="text-align:right;"><span class="sb-ovr">${r.ovr} OVR</span></div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function renderUpgradeTab() {
+    const wrap = $('upgrade-list');
+    wrap.innerHTML = '';
+
+    CourtSZN.state.STAT_KEYS.forEach((key) => {
+      const base = career.stats[key];
+      const eff = CourtSZN.state.calcEffectiveStats(career)[key];
+      const cost = CourtSZN.state.getUpgradeCost(base);
+      const canAfford = cost && career.sp >= cost.sp && career.coins >= cost.coins;
+
+      const row = document.createElement('div');
+      row.className = 'upgrade-row';
+      row.innerHTML = `
+        <div>
+          <div style="font-weight:700; font-size:14px;">${CourtSZN.state.STAT_LABELS[key]}</div>
+          <div style="font-size:12px; color:var(--muted);">Temel: <strong style="color:#fff">${base}</strong> ${eff > base ? `<span style="color:var(--green-bright)">(${eff})</span>` : ''}</div>
+        </div>
+        <div class="stat-bar-track">
+          <div class="stat-bar-fill" style="width:${Math.min(100, eff)}%"></div>
+        </div>
+        <div style="text-align:right;">
+          ${
+            cost
+              ? `<button class="btn btn-sm ${canAfford ? 'btn-primary' : ''}" ${canAfford ? '' : 'disabled'} data-up="${key}">+1 (${cost.sp} SP • $${cost.coins})</button>`
+              : `<span class="pill" style="color:var(--gold)">MAX 99!</span>`
+          }
+        </div>
+      `;
+
+      const btn = row.querySelector('button[data-up]');
+      if (btn) {
+        btn.onclick = () => {
+          const c = CourtSZN.state.getUpgradeCost(career.stats[key]);
+          if (!c || career.sp < c.sp || career.coins < c.coins) return;
+          career.sp -= c.sp;
+          career.coins -= c.coins;
+          career.stats[key] = Math.min(99, career.stats[key] + 1);
+          CourtSZN.state.checkAndAwardBadges(career);
+          CourtSZN.state.saveCareer(career);
+          CourtSZN.audio.playUpgrade();
+          renderHubSidebar();
+          renderUpgradeTab();
+          renderLeagueTab();
+        };
+      }
+      wrap.appendChild(row);
+    });
+  }
+
+  function renderShopTab() {
+    renderGearList('shop-rackets', CourtSZN.data.RACKETS, 'ownedRackets', 'equippedRacket');
+    renderGearList('shop-shoes', CourtSZN.data.SHOES, 'ownedShoes', 'equippedShoe');
+  }
+
+  function renderGearList(containerId, items, ownedKey, equipKey) {
+    const wrap = $(containerId);
+    wrap.innerHTML = '';
+
+    items.forEach((item) => {
+      const owned = career[ownedKey].includes(item.id);
+      const equipped = career[equipKey] === item.id;
+      const bonusList = Object.entries(item.bonus)
+        .map(([k, v]) => `+${v} ${CourtSZN.state.STAT_LABELS[k]}`)
+        .join(' • ');
+
+      const card = document.createElement('div');
+      card.className = `shop-item ${equipped ? 'equipped' : ''}`;
+      card.innerHTML = `
+        <div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:4px;">
+            <strong style="font-size:14px;">${item.name}</strong>
+            <span class="color-dot" style="background:${item.color}"></span>
+          </div>
+          <div style="font-size:12px; color:var(--green-bright); font-weight:700; margin-bottom:4px;">${bonusList || 'Standart'}</div>
+          <div style="font-size:12px; color:var(--muted);">${item.desc}</div>
+        </div>
+        <div>
+          ${
+            equipped
+              ? `<button class="btn btn-sm btn-primary" style="width:100%" disabled>✓ TAKILI</button>`
+              : owned
+              ? `<button class="btn btn-sm btn-blue" style="width:100%">KUŞAN</button>`
+              : `<button class="btn btn-sm btn-gold" style="width:100%" ${career.coins < item.price ? 'disabled' : ''}>$${item.price} SATIN AL</button>`
+          }
+        </div>
+      `;
+
+      const btn = card.querySelector('button');
+      if (btn && !equipped) {
+        btn.onclick = () => {
+          if (owned) {
+            career[equipKey] = item.id;
+            CourtSZN.audio.playClick();
+          } else {
+            if (career.coins < item.price) return;
+            career.coins -= item.price;
+            career[ownedKey].push(item.id);
+            career[equipKey] = item.id;
+            CourtSZN.audio.playUpgrade();
+          }
+          CourtSZN.state.checkAndAwardBadges(career);
+          CourtSZN.state.saveCareer(career);
+          renderHubSidebar();
+          renderShopTab();
+          renderUpgradeTab();
+        };
+      }
+      wrap.appendChild(card);
+    });
+  }
+
+  function renderLeagueTab() {
+    const list = $('tier-ladder-list');
+    list.innerHTML = CourtSZN.data.TIERS.map((t) => {
+      const unlocked = career.tier >= t.id;
+      const isCur = career.tier === t.id;
+      const wonCount = career.trophies.filter((tr) => tr.tier === t.id).length;
+      const surf = CourtSZN.data.SURFACES[t.surface];
+      return `
+        <div class="tier-row ${isCur ? 'current' : ''}" style="opacity:${unlocked ? 1 : 0.55}">
+          <div>
+            <div style="font-weight:700; color:${t.color}">${isCur ? '▶ ' : ''}${t.name}</div>
+            <div style="font-size:12px; color:var(--muted);">Zemin: ${surf.name} • Önerilen: ${t.minOvr}+ OVR</div>
+          </div>
+          <div style="text-align:right;">
+            <span class="pill">${wonCount > 0 ? `🏆 x${wonCount}` : unlocked ? 'AÇIK' : '🔒 KİLİTLİ'}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const bGrid = $('badges-grid');
+    bGrid.innerHTML = CourtSZN.data.BADGES.map((b) => {
+      const earned = career.badges.includes(b.id);
+      return `
+        <div class="badge-card ${earned ? 'earned' : ''}">
+          <div style="font-size:20px; margin-bottom:4px;">${b.icon}</div>
+          <div style="font-weight:700; font-size:13px;">${b.name}</div>
+          <div style="font-size:11px; color:var(--muted); margin-top:2px;">${b.desc}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ==================== MATCH LAUNCHING ====================
+  function ensureEngine() {
+    if (!engine) {
+      engine = new CourtSZN.TennisEngine($('game-canvas'), {
+        onHudUpdate: updateMatchHud,
+        onPauseChange: (paused) => {
+          $('modal-pause').classList.toggle('hidden', !paused);
+        },
+        onMatchComplete: handleMatchComplete,
+        onDrillComplete: handleDrillComplete,
+      });
+    }
+    return engine;
+  }
+
+  function buildPlayerPayload(customPro = null) {
+    if (customPro) {
+      return {
+        name: customPro.name,
+        stats: { ...customPro.stats },
+        ovr: customPro.ovr,
+        appearance: {
+          skin: customPro.skin,
+          hair: customPro.hair,
+          shirt: customPro.shirt,
+          headband: customPro.headband,
+        },
+        racketColor: customPro.racket || '#38bdf8',
+        shoeColor: '#f8fafc',
+      };
+    }
+    if (career) {
+      const eff = CourtSZN.state.calcEffectiveStats(career);
+      const racket = CourtSZN.data.RACKETS.find((r) => r.id === career.equippedRacket) || CourtSZN.data.RACKETS[0];
+      const shoe = CourtSZN.data.SHOES.find((s) => s.id === career.equippedShoe) || CourtSZN.data.SHOES[0];
+      return {
+        name: career.name,
+        stats: eff,
+        ovr: CourtSZN.state.calcOvr(eff),
+        appearance: career.appearance,
+        racketColor: racket.color,
+        shoeColor: shoe.color,
+      };
+    }
+    // Guest player for Quick Match if no career yet
+    const guestStats = { serve: 76, power: 78, control: 77, speed: 77, stamina: 78, volley: 75 };
+    return {
+      name: 'SZN PLAYER',
+      stats: guestStats,
+      ovr: 77,
+      appearance: { skin: '#f7d1b0', hair: '#1b1b22', shirt: '#3b82f6', headband: '#facc15' },
+      racketColor: '#4ade80',
+      shoeColor: '#f8fafc',
+    };
+  }
+
+  function launchMatch({ mode, rival, surfaceId, gamesToWin, setsToWin, difficulty, isTournament, tournamentRound, quick, isDoubles, customPlayer }) {
+    isQuickMatch = !!quick;
+    showScreen('match');
+    $('modal-pause').classList.add('hidden');
+    $('modal-result').classList.add('hidden');
+
+    const eng = ensureEngine();
+    eng.startMatch({
+      mode: mode || 'match',
+      isDoubles: !!isDoubles,
+      player: buildPlayerPayload(customPlayer || null),
+      rival,
+      surfaceId,
+      gamesToWin: gamesToWin || 3,
+      setsToWin: setsToWin || 1,
+      difficulty: difficulty || 'normal',
+      isTournament: !!isTournament,
+      tournamentRound: tournamentRound || 0,
+    });
+  }
+
+  function updateMatchHud(h) {
+    $('hud-p-name').textContent = h.pName;
+    $('hud-o-name').textContent = h.oName;
+    $('hud-p-ovr').textContent = `${h.pOvr} OVR`;
+    $('hud-o-ovr').textContent = h.mode === 'drill' ? 'DRILL' : `${h.oOvr} OVR`;
+
+    if (h.mode === 'drill') {
+      $('hud-sets').classList.add('hidden');
+      $('hud-games').textContent = `SKOR ${h.drill.score}`;
+      $('hud-pts').textContent = `TOP: ${h.drill.ballsLeft}`;
+      $('hud-p-serve').classList.add('hidden');
+      $('hud-o-serve').classList.add('hidden');
+    } else {
+      const setsEl = $('hud-sets');
+      if (h.setsToWin > 1) {
+        setsEl.classList.remove('hidden');
+        setsEl.textContent = `SET ${h.pSets}-${h.oSets}`;
+      } else {
+        setsEl.classList.add('hidden');
+      }
+      $('hud-games').textContent = `${h.pGames} - ${h.oGames}`;
+      $('hud-pts').textContent = h.tiebreak ? `[TB ${h.pPts}:${h.oPts}]` : `(${h.pPts} : ${h.oPts})`;
+      $('hud-p-serve').classList.toggle('hidden', h.server !== 'player');
+      $('hud-o-serve').classList.toggle('hidden', h.server !== 'opponent');
+    }
+
+    $('hud-stamina-txt').textContent = `${h.stamina}%`;
+    const sBar = $('hud-stamina-bar');
+    sBar.style.width = `${h.stamina}%`;
+    sBar.style.background = h.stamina > 50 ? '#4ade80' : h.stamina > 28 ? '#facc15' : '#ef4444';
+
+    const gPill = $('hud-grade-pill');
+    gPill.style.borderColor = h.gradeColor;
+    gPill.style.color = h.gradeColor;
+    $('hud-grade-val').textContent = h.grade;
+
+    $('hud-commentary').textContent = h.commentary;
+    $('hud-surface-tag').textContent = h.surfaceName.toLocaleUpperCase('tr-TR');
+  }
+
+  function handleMatchComplete(result) {
+    const banner = $('res-banner');
+    banner.className = `result-banner ${result.won ? 'win' : 'lose'}`;
+    $('res-title').textContent = result.won ? '🏆 MAÇI KAZANDIN!' : '📉 MAÇI KAYBETTİN';
+    const scoreTxt = result.setsToWin > 1
+      ? `SET: ${result.pSets} - ${result.oSets}  [${(result.setHistory || []).join(', ')}]`
+      : `${result.pGames} - ${result.oGames}`;
+    $('res-score-line').textContent = `${scoreTxt}  (${result.rival.name} • ${result.rival.ovr} OVR)`;
+
+    $('res-stats-grid').innerHTML = `
+      <div class="kpi"><div class="val" style="color:${result.gradeColor}">${result.grade} (${result.gradeMult}x)</div><div class="lbl">PERFORMANS NOTU</div></div>
+      <div class="kpi"><div class="val" style="color:var(--green-bright)">${result.stats.perfects}</div><div class="lbl">YEŞİL PERFECT</div></div>
+      <div class="kpi"><div class="val" style="color:var(--gold)">${result.stats.aces} / ${result.stats.winners}</div><div class="lbl">ACE / WINNER</div></div>
+      <div class="kpi"><div class="val">${result.stats.fastestServe || 150} KM/H</div><div class="lbl">EN HIZLI SERVİS</div></div>
+    `;
+
+    const rewardsEl = $('res-rewards');
+    const extrasEl = $('res-extras');
+    extrasEl.innerHTML = '';
+
+    if (!isQuickMatch && career) {
+      const prog = CourtSZN.state.applyMatchResult(career, result);
+      rewardsEl.classList.remove('hidden');
+      rewardsEl.innerHTML = `
+        <div><div class="big">+$${prog.earnedCoins}</div><div style="font-size:12px; color:var(--muted);">SZN COIN</div></div>
+        <div><div class="big" style="color:var(--green-bright)">+${prog.earnedSp} ⚡</div><div style="font-size:12px; color:var(--muted);">SKILL POINTS</div></div>
+        <div><div class="big" style="color:var(--blue)">#${career.rank} ${prog.rankDelta > 0 ? `▲${prog.rankDelta}` : ''}</div><div style="font-size:12px; color:var(--muted);">DÜNYA SIRASI</div></div>
+      `;
+
+      const notes = [];
+      if (prog.wonTrophy) notes.push(`<div class="pill" style="color:var(--gold); margin:3px;">🏆 KUPA KAZANDIN: ${prog.wonTrophy.name}!</div>`);
+      if (prog.promotedTier) notes.push(`<div class="pill" style="color:var(--green-bright); margin:3px;">🚀 YENİ LİG AÇILDI: ${prog.promotedTier.name}!</div>`);
+      if (prog.newBadges.length) {
+        prog.newBadges.forEach((b) => {
+          notes.push(`<div class="pill" style="color:var(--purple); margin:3px;">🎖️ ROZET: ${b.icon} ${b.name}</div>`);
+        });
+      }
+      extrasEl.innerHTML = notes.join('');
+    } else {
+      rewardsEl.classList.add('hidden');
+      extrasEl.innerHTML = `<div style="text-align:center; color:var(--muted); font-size:13px;">Hızlı Maç tamamlandı. Ödül ve sıralama için MyCareer modunu oyna!</div>`;
+    }
+
+    $('modal-result').classList.remove('hidden');
+  }
+
+  function handleDrillComplete(d) {
+    const coins = Math.round(45 + d.score * 0.14);
+    const sp = Math.round(14 + d.hits * 4 + d.perfects * 2);
+
+    if (career) {
+      career.coins += coins;
+      career.sp += sp;
+      career.totals.perfects += d.perfects;
+      career.news.unshift(`🎯 Antrenman tamamlandı! ${d.hits}/12 hedef isabeti (+${sp} SP, +${coins} Coin).`);
+      career.news = career.news.slice(0, 8);
+      CourtSZN.state.checkAndAwardBadges(career);
+      CourtSZN.state.saveCareer(career);
+    }
+
+    $('res-banner').className = 'result-banner win';
+    $('res-title').textContent = '🎯 ANTRENMAN TAMAMLANDI!';
+    $('res-score-line').textContent = `Toplam Puan: ${d.score}`;
+    $('res-stats-grid').innerHTML = `
+      <div class="kpi"><div class="val" style="color:var(--gold)">${d.hits} / 12</div><div class="lbl">HEDEF İSABETİ</div></div>
+      <div class="kpi"><div class="val" style="color:var(--green-bright)">${d.perfects}</div><div class="lbl">YEŞİL PERFECT</div></div>
+    `;
+    $('res-rewards').classList.remove('hidden');
+    $('res-rewards').innerHTML = `
+      <div><div class="big">+$${coins}</div><div style="font-size:12px; color:var(--muted);">SZN COIN</div></div>
+      <div><div class="big" style="color:var(--green-bright)">+${sp} ⚡</div><div style="font-size:12px; color:var(--muted);">SKILL POINTS</div></div>
+    `;
+    $('res-extras').innerHTML = '';
+    $('modal-result').classList.remove('hidden');
+  }
+
+  // ==================== WIRE UP EVENTS ====================
+  function bindEvents() {
+    $('btn-continue-career').onclick = () => {
+      CourtSZN.audio.playClick();
+      openHub('play');
+    };
+
+    $('btn-new-career').onclick = () => {
+      CourtSZN.audio.playClick();
+      openCreator();
+    };
+
+    $('btn-creator-back').onclick = () => {
+      CourtSZN.audio.playClick();
+      initTitle();
+    };
+
+    $('btn-start-career-confirm').onclick = () => {
+      CourtSZN.audio.playUpgrade();
+      career = CourtSZN.state.createCareer({
+        name: $('input-player-name').value,
+        flag: $('select-player-flag').value,
+        archetypeId: draft.archetypeId,
+        skin: draft.skin,
+        hair: draft.hair,
+        shirt: draft.shirt,
+        headband: draft.headband,
+      });
+      openHub('play');
+    };
+
+    // Visual Pre-Match Setup Modal (Pill Selectors + Live Pixel Portraits + Difficulty & Length!)
+    const quickCfg = { format: 'singles', surface: 'hard', difficulty: 'normal', length: 'quick3' };
+    const wirePills = (groupId, cfgKey) => {
+      const grp = $(groupId);
+      if (!grp) return;
+      grp.querySelectorAll('.opt-pill').forEach((btn) => {
+        btn.onclick = () => {
+          CourtSZN.audio.playClick();
+          quickCfg[cfgKey] = btn.dataset.val;
+          grp.querySelectorAll('.opt-pill').forEach((b) => b.classList.toggle('active', b === btn));
+        };
+      });
+    };
+    wirePills('pills-format', 'format');
+    wirePills('pills-surface', 'surface');
+    wirePills('pills-difficulty', 'difficulty');
+    wirePills('pills-length', 'length');
+
+    const updateQuickPortraits = () => {
+      const pId = $('quick-player').value;
+      const rId = $('quick-rival').value;
+      const pPayload = pId === '__career__' ? buildPlayerPayload(null) : buildPlayerPayload(CourtSZN.data.RIVALS.find((r) => r.id === pId));
+      const rObj = CourtSZN.data.RIVALS.find((r) => r.id === rId) || CourtSZN.data.RIVALS[0];
+      $('quick-p-ovr').textContent = `${pPayload.ovr} OVR`;
+      $('quick-r-ovr').textContent = `${rObj.ovr} OVR`;
+      CourtSZN.sprites.renderPortrait($('quick-p-portrait'), pPayload.appearance, pPayload.racketColor);
+      CourtSZN.sprites.renderPortrait($('quick-r-portrait'), { skin: rObj.skin, hair: rObj.hair, shirt: rObj.shirt, headband: rObj.headband }, rObj.racket);
+    };
+
+    $('quick-player').onchange = updateQuickPortraits;
+    $('quick-rival').onchange = updateQuickPortraits;
+
+    $('btn-quick-match').onclick = () => {
+      CourtSZN.audio.playClick();
+      const pSel = $('quick-player');
+      const rSel = $('quick-rival');
+      const prosDesc = [...CourtSZN.data.RIVALS].sort((a, b) => b.ovr - a.ovr);
+      const proOpts = prosDesc
+        .map((r) => `<option value="${r.id}">#${r.rank} ${r.name} (${r.ovr} OVR)</option>`)
+        .join('');
+
+      const myOpt = career
+        ? `<option value="__career__">⭐ ${career.name} (${CourtSZN.state.calcOvr(CourtSZN.state.calcEffectiveStats(career))} OVR)</option>`
+        : '';
+      pSel.innerHTML = myOpt + proOpts;
+      rSel.innerHTML = proOpts;
+
+      pSel.value = career ? '__career__' : 'r23';
+      rSel.value = 'r25'; // Nole Kovaç
+      updateQuickPortraits();
+      $('modal-quick').classList.remove('hidden');
+    };
+    $('btn-quick-cancel').onclick = () => $('modal-quick').classList.add('hidden');
+    $('btn-quick-start').onclick = () => {
+      CourtSZN.audio.playClick();
+      $('modal-quick').classList.add('hidden');
+      const chosenPlayerId = $('quick-player').value;
+      const customPlayer = chosenPlayerId === '__career__' ? null : CourtSZN.data.RIVALS.find((r) => r.id === chosenPlayerId);
+      const rival = CourtSZN.data.RIVALS.find((r) => r.id === $('quick-rival').value) || CourtSZN.data.RIVALS[0];
+
+      const lenMap = {
+        quick3: { gamesToWin: 3, setsToWin: 1 },
+        short4: { gamesToWin: 4, setsToWin: 1 },
+        set6: { gamesToWin: 6, setsToWin: 1 },
+        atp3: { gamesToWin: 6, setsToWin: 2 },
+        slam5: { gamesToWin: 6, setsToWin: 3 },
+      };
+      const lm = lenMap[quickCfg.length] || lenMap.quick3;
+
+      launchMatch({
+        mode: 'match',
+        rival,
+        surfaceId: quickCfg.surface,
+        gamesToWin: lm.gamesToWin,
+        setsToWin: lm.setsToWin,
+        difficulty: quickCfg.difficulty,
+        quick: true,
+        isDoubles: quickCfg.format === 'doubles',
+        customPlayer,
+      });
+    };
+
+    // Hub tabs
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.onclick = () => {
+        CourtSZN.audio.playClick();
+        switchHubTab(btn.dataset.tab);
+      };
+    });
+
+    // Hub buttons
+    $('btn-hub-title').onclick = () => {
+      CourtSZN.audio.playClick();
+      initTitle();
+    };
+
+    $('btn-reset-career').onclick = () => {
+      if (confirm('Kariyer kaydını silip sıfırdan başlamak istediğine emin misin?')) {
+        CourtSZN.state.deleteCareer();
+        career = null;
+        initTitle();
+      }
+    };
+
+    const syncTouchBar = () => {
+      const bar = $('touch-controls-bar');
+      const btn = $('btn-toggle-touch');
+      if (bar) bar.classList.toggle('hidden', !touchMode);
+      if (btn) btn.style.borderColor = touchMode ? 'var(--green-bright)' : '#020617';
+    };
+    syncTouchBar();
+    $('btn-toggle-touch').onclick = () => {
+      CourtSZN.audio.playClick();
+      touchMode = !touchMode;
+      syncTouchBar();
+    };
+
+    const syncMuteButtons = (muted) => {
+      $('btn-hub-mute').textContent = muted ? '🔇 KAPALI' : '🔊 SES';
+      $('btn-match-mute').textContent = muted ? '🔇' : '🔊';
+    };
+    $('btn-hub-mute').onclick = () => syncMuteButtons(CourtSZN.audio.toggleMute());
+    $('btn-match-mute').onclick = () => syncMuteButtons(CourtSZN.audio.toggleMute());
+
+    // Play League Match
+    $('btn-play-league').onclick = () => {
+      CourtSZN.audio.playClick();
+      const tier = CourtSZN.data.TIERS[career.tier] || CourtSZN.data.TIERS[0];
+      const rival = CourtSZN.state.pickNextExhibitionRival(career);
+      launchMatch({
+        mode: 'match',
+        rival,
+        surfaceId: rival.surface || tier.surface,
+        gamesToWin: tier.gamesToWin,
+        isTournament: false,
+        quick: false,
+      });
+    };
+
+    // Play Tournament Match
+    $('btn-play-tournament').onclick = () => {
+      CourtSZN.audio.playClick();
+      if (!career.tournamentProgress || !career.tournamentProgress.active) {
+        CourtSZN.state.startTournament(career, career.tier);
+      }
+      const tp = career.tournamentProgress;
+      const tier = CourtSZN.data.TIERS[tp.tier] || CourtSZN.data.TIERS[0];
+      const rival = CourtSZN.data.RIVALS.find((r) => r.id === tp.opponents[tp.round]) || CourtSZN.data.RIVALS[0];
+      launchMatch({
+        mode: 'match',
+        rival,
+        surfaceId: tp.customSurface || tier.surface,
+        gamesToWin: tp.round === 2 ? Math.max(3, tier.gamesToWin) : 3,
+        isTournament: true,
+        tournamentRound: tp.round,
+        quick: false,
+      });
+    };
+
+    // Play 2v2 Doubles Match
+    $('btn-play-doubles').onclick = () => {
+      CourtSZN.audio.playClick();
+      const tier = CourtSZN.data.TIERS[career.tier] || CourtSZN.data.TIERS[0];
+      const rival = CourtSZN.state.pickNextExhibitionRival(career);
+      launchMatch({
+        mode: 'match',
+        isDoubles: true,
+        rival,
+        surfaceId: rival.surface || tier.surface,
+        gamesToWin: tier.gamesToWin,
+        isTournament: false,
+        quick: false,
+      });
+    };
+
+    // Play Drill
+    $('btn-play-drill').onclick = () => {
+      CourtSZN.audio.playClick();
+      const tier = CourtSZN.data.TIERS[career.tier] || CourtSZN.data.TIERS[0];
+      launchMatch({
+        mode: 'drill',
+        rival: CourtSZN.data.RIVALS[0],
+        surfaceId: tier.surface,
+        quick: false,
+      });
+    };
+
+    // Pause / Result controls
+    $('btn-match-pause').onclick = () => engine && engine.togglePause();
+    $('btn-resume-match').onclick = () => engine && engine.togglePause();
+    $('btn-quit-match').onclick = () => {
+      if (engine) engine.stop();
+      $('modal-pause').classList.add('hidden');
+      if (isQuickMatch && !career) initTitle();
+      else openHub('play');
+    };
+
+    $('btn-res-continue').onclick = () => {
+      CourtSZN.audio.playClick();
+      if (engine) engine.stop();
+      $('modal-result').classList.add('hidden');
+      if (isQuickMatch && !career) initTitle();
+      else openHub('play');
+    };
+
+    // Touch / Mouse Virtual Controls + Analog Joystick
+    document.querySelectorAll('.touch-btn').forEach((btn) => {
+      const key = btn.dataset.vkey;
+      const down = (e) => {
+        e.preventDefault();
+        if (engine) engine.setVirtualInput(key, true);
+      };
+      const up = (e) => {
+        e.preventDefault();
+        if (engine) engine.setVirtualInput(key, false);
+      };
+      btn.addEventListener('pointerdown', down);
+      btn.addEventListener('pointerup', up);
+      btn.addEventListener('pointerleave', up);
+      btn.addEventListener('pointercancel', up);
+    });
+
+    const joyBase = $('virtual-joystick');
+    const joyKnob = $('virtual-joystick-knob');
+    if (joyBase && joyKnob) {
+      let dragging = false;
+      const maxR = 22;
+      const updateJoy = (e) => {
+        const rect = joyBase.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        let dx = e.clientX - cx;
+        let dy = e.clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+        if (engine) engine.setAnalogInput(dx / maxR, dy / maxR);
+      };
+      const resetJoy = () => {
+        dragging = false;
+        joyKnob.style.transform = 'translate(-50%, -50%)';
+        if (engine) engine.setAnalogInput(0, 0);
+      };
+      joyBase.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        dragging = true;
+        joyBase.setPointerCapture(e.pointerId);
+        updateJoy(e);
+      });
+      joyBase.addEventListener('pointermove', (e) => {
+        if (dragging) updateJoy(e);
+      });
+      joyBase.addEventListener('pointerup', resetJoy);
+      joyBase.addEventListener('pointercancel', resetJoy);
+    }
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    bindEvents();
+    initTitle();
+  });
+})(window);
