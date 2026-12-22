@@ -80,21 +80,69 @@
       noise.stop(now + duration + 0.01);
     }
 
-    playHit(quality = 'good', isServe = false) {
+    playHit(quality = 'good', isServe = false, shotType = 'topspin') {
+      if (shotType === 'slice' || shotType === 'drop') {
+        // Silky brushing slice sound
+        this._noise(0.08, 2200, 0.28);
+        this._tone(320, 180, 0.06, 'sine', 0.25);
+        if (quality === 'perfect') this._tone(880, 1240, 0.11, 'triangle', 0.18, 0.02);
+        return;
+      }
+      if (shotType === 'lob') {
+        this._noise(0.05, 1600, 0.22);
+        this._tone(280, 520, 0.12, 'triangle', 0.26);
+        return;
+      }
       if (quality === 'perfect') {
-        // Punchy thwack + sweet green-release chime
-        this._noise(0.06, isServe ? 900 : 1300, 0.45);
-        this._tone(isServe ? 220 : 280, 95, 0.09, 'triangle', 0.45);
-        this._tone(660, 990, 0.12, 'square', 0.22, 0.02);
-        this._tone(990, 1320, 0.14, 'triangle', 0.22, 0.06);
+        // Punchy cannon thwack + crisp sweet-spot chime
+        this._noise(0.065, isServe ? 850 : 1250, 0.48);
+        this._tone(isServe ? 210 : 275, 90, 0.095, 'triangle', 0.48);
+        this._tone(660, 990, 0.11, 'square', 0.2, 0.02);
+        this._tone(990, 1320, 0.13, 'triangle', 0.2, 0.06);
       } else if (quality === 'good') {
-        this._noise(0.05, 1100, 0.32);
-        this._tone(isServe ? 190 : 240, 110, 0.08, 'triangle', 0.35);
+        this._noise(0.05, 1100, 0.34);
+        this._tone(isServe ? 190 : 240, 110, 0.08, 'triangle', 0.36);
       } else {
         // Early/Late dull frame hit
         this._noise(0.04, 650, 0.25);
         this._tone(140, 75, 0.07, 'sawtooth', 0.22);
       }
+    }
+
+    // Surface-specific footsteps, rubber shoe squeaks (Hard/Street), and gritty clay slides!
+    playFootstep(surface = 'hard', isSlide = false) {
+      if (this.muted) return;
+      if (surface === 'clay') {
+        // Gritty terracotta crunch or long slide
+        this._noise(isSlide ? 0.22 : 0.055, isSlide ? 1400 : 950, isSlide ? 0.24 : 0.11);
+      } else if (surface === 'hard' || surface === 'street') {
+        if (isSlide) {
+          // Iconic tennis court rubber sneaker squeak!
+          this._tone(2150, 1680, 0.09, 'sine', 0.16);
+          this._tone(2450, 1920, 0.07, 'triangle', 0.10, 0.03);
+        } else {
+          this._noise(0.03, 750, 0.08);
+        }
+      } else {
+        // Soft grass footstep
+        this._noise(isSlide ? 0.14 : 0.04, 520, isSlide ? 0.13 : 0.06);
+      }
+    }
+
+    // Dynamic stadium crowd gasp ("Oooooh!") on long rallies or sneaky drop shots
+    playCrowdGasp() {
+      if (this.muted) return;
+      this._noise(0.28, 950, 0.18);
+      this._tone(340, 260, 0.24, 'sine', 0.08);
+    }
+
+    // Layered stadium applause & cheer roar scaled by point importance!
+    playCrowdRoar(intensity = 1.0) {
+      if (this.muted) return;
+      const g = Math.min(0.36, 0.18 * intensity);
+      this._noise(0.55 * intensity, 1500, g, 0.02);
+      this._noise(0.45 * intensity, 2400, g * 0.75, 0.12);
+      this._noise(0.38 * intensity, 1100, g * 0.65, 0.24);
     }
 
     playBounce(surface = 'hard') {
