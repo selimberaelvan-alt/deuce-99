@@ -59,9 +59,16 @@
     else if (pose === 'run2') { lLegY = 0; lLegX = -1; rLegY = -1; rLegX = 1; }
     else if (pose === 'run3') { lLegY = 1; lLegX = 2; rLegY = -2; rLegX = -2; }
     else if (pose === 'run4') { lLegY = -1; lLegX = 1; rLegY = 0; rLegX = -1; }
+    else if (pose === 'run_l1') { lLegX = -4; lLegY = -2; rLegX = 3; rLegY = 1; }
+    else if (pose === 'run_l2') { lLegX = 1; lLegY = 1; rLegX = -2; rLegY = -2; }
+    else if (pose === 'run_r1') { lLegX = -3; lLegY = 1; rLegX = 4; rLegY = -2; }
+    else if (pose === 'run_r2') { lLegX = 2; lLegY = -2; rLegX = -1; rLegY = 1; }
     else if (pose === 'idle2') { lLegX = -1; rLegX = 1; }
     else if (pose === 'charge') { lLegX = -2; rLegX = 2; }
-    else if (pose === 'swing_fh' || pose === 'swing_bh') { lLegX = -2; rLegX = 2; lLegY = -1; }
+    else if (pose === 'swing_fh' || pose === 'swing_bh' || pose === 'smash') { lLegX = -2; rLegX = 2; lLegY = -1; }
+    else if (pose === 'kneel_win') { lLegY = 2; rLegY = 2; lLegX = -2; rLegX = 2; }
+    else if (pose === 'dive_l') { lLegX = 3; rLegX = 5; lLegY = -2; rLegY = -3; }
+    else if (pose === 'dive_r') { lLegX = -5; rLegX = -3; lLegY = -3; rLegY = -2; }
 
     // 1. Legs, White Socks & Sneakers (stride naturally in X & Y!)
     p(11 + lLegX, 29 + lLegY, 4, 4, skin);
@@ -74,10 +81,16 @@
     p(17 + rLegX, 34 + rLegY, 5, 3, shoe);
     p(17 + rLegX, 36 + rLegY, 5, 1, '#cbd5e1');
 
-    // 2. Athletic Shorts
-    p(10, 25 + bob, 12, 5, shorts);
-    p(10, 26 + bob, 1, 3, shirt);
-    p(21, 26 + bob, 1, 3, shirt);
+    const isFemale = appearance.gender === 'female';
+    // 2. Athletic Shorts (Men) or Pleated Tennis Skirt (Women!)
+    if (isFemale) {
+      p(9, 25 + bob, 14, 5, shirt === '#f8fafc' ? '#1e293b' : '#ffffff');
+      p(8, 28 + bob, 16, 2, shirt === '#f8fafc' ? '#334155' : '#e2e8f0');
+    } else {
+      p(10, 25 + bob, 12, 5, shorts);
+      p(10, 26 + bob, 1, 3, shirt);
+      p(21, 26 + bob, 1, 3, shirt);
+    }
 
     // 3. Jersey Torso (classic BallSZN blocky-cute proportions!)
     p(9, 17 + bob, 14, 9, shirt);
@@ -101,10 +114,15 @@
     p(9, 6 + bob, 14, 11, skin);
     p(20, 7 + bob, 3, 10, skinDark);
 
-    // Sculpted Pixel Hair
+    // Sculpted Pixel Hair (+ ponytail for female players!)
     p(8, 3 + bob, 16, 4, hair);
     p(9, 2 + bob, 14, 2, hair);
     p(11, 3 + bob, 6, 1, hairHi);
+    if (isFemale) {
+      p(22, 6 + bob, 4, 3, hair);
+      p(24, 9 + bob, 3, 5, hair);
+      p(25, 13 + bob, 2, 2, hairHi);
+    }
     if (!isOpponent) {
       // Back of head hair fuller
       p(9, 6 + bob, 14, 5, hair);
@@ -127,42 +145,112 @@
     }
 
     // 5. Off-arm (Left)
-    if (pose === 'serve') {
-      p(6, 10 + bob, 3, 8, skin); // raised for ball toss!
+    if (pose === 'serve' || pose === 'celebrate' || pose === 'kneel_win') {
+      p(6, 10 + bob, 3, 8, skin);
+    } else if (pose === 'sad') {
+      // Hands on head / disappointed!
+      p(6, 10 + bob, 3, 6, skin);
+      p(8, 8 + bob, 3, 2, skin);
+    } else if (pose === 'run_l1' || pose === 'run_r2') {
+      // Pumping arm forward-left during sprint
+      p(5, 16 + bob, 4, 5, skin);
+    } else if (pose === 'run_l2' || pose === 'run_r1') {
+      // Pumping arm back-right during sprint
+      p(7, 19 + bob, 3, 6, skin);
     } else {
       p(6, 18 + bob, 3, 6, skin);
       p(6, 22 + bob, 3, 2, headband && headband !== 'none' ? headband : '#ffffff');
     }
 
-    // 6. Racket Arm + Crisp Pixel Tennis Racket (Right / Swing poses!)
-    if (pose === 'serve') {
+    // 6. Racket Arm + Crisp Pixel Tennis Racket (19 Rich Expressive Poses!)
+    if (pose === 'kneel_win') {
+      // Iconic kneeling championship double fist-pump!
+      p(23, 8 + bob, 3, 9, skin);
+      p(24, 3 + bob, 2, 5, '#1e293b');
+      p(22, 0 + bob, 6, 4, racket);
+      p(3, 8 + bob, 3, 3, '#facc15'); // golden energy sparkle
+      p(26, 6 + bob, 3, 3, '#facc15');
+    } else if (pose === 'sad') {
+      // Disappointed slump — racket hanging low
+      p(23, 20 + bob, 3, 6, skin);
+      p(23, 26 + bob, 2, 4, '#1e293b');
+      p(21, 30 + bob, 6, 5, racket);
+    } else if (pose === 'smash') {
+      // Dramatic leaping OVERHEAD SMASH + fiery arc!
+      p(22, 8 + bob, 3, 8, skin);
+      p(20, 3 + bob, 3, 5, '#1e293b');
+      p(14, 0 + bob, 8, 5, racket);
+      p(15, 1 + bob, 6, 3, 'rgba(255,255,255,0.85)');
+      p(8, 2 + bob, 6, 4, 'rgba(249,115,22,0.92)');
+      p(6, 6 + bob, 4, 4, 'rgba(250,204,21,0.9)');
+    } else if (pose === 'serve_hit') {
+      // Peak leaping serve contact!
+      p(22, 9 + bob, 3, 8, skin);
+      p(21, 4 + bob, 2, 5, '#1e293b');
+      p(18, 0 + bob, 7, 5, racket);
+      p(19, 1 + bob, 5, 3, 'rgba(255,255,255,0.85)');
+      p(25, 2 + bob, 3, 5, 'rgba(74,222,128,0.9)');
+    } else if (pose === 'dive_l') {
+      // Horizontal dive reaching far left!
+      p(3, 16 + bob, 6, 3, skin);
+      p(1, 14 + bob, 3, 2, '#1e293b');
+      p(0, 8 + bob, 6, 6, racket);
+      p(24, 22 + bob, 5, 2, 'rgba(255,255,255,0.8)');
+    } else if (pose === 'dive_r') {
+      // Horizontal dive reaching far right!
+      p(23, 16 + bob, 6, 3, skin);
+      p(28, 14 + bob, 3, 2, '#1e293b');
+      p(26, 8 + bob, 6, 6, racket);
+      p(3, 22 + bob, 5, 2, 'rgba(255,255,255,0.8)');
+    } else if (pose === 'celebrate') {
+      // Victory fist pump!
+      p(23, 9 + bob, 3, 8, skin);
+      p(24, 4 + bob, 2, 5, '#1e293b');
+      p(22, 0 + bob, 6, 5, racket);
+      p(23, 1 + bob, 4, 3, 'rgba(255,255,255,0.7)');
+    } else if (pose === 'serve') {
       p(23, 11 + bob, 3, 7, skin);
       p(24, 6 + bob, 2, 5, '#1e293b');
       p(22, 1 + bob, 6, 6, racket);
       p(23, 2 + bob, 4, 4, 'rgba(255,255,255,0.65)');
     } else if (pose === 'charge') {
-      // Coiled backswing to the right
       p(23, 18 + bob, 4, 3, skin);
       p(26, 16 + bob, 2, 4, '#1e293b');
       p(25, 10 + bob, 6, 7, racket);
       p(26, 11 + bob, 4, 5, 'rgba(255,255,255,0.65)');
+    } else if (pose === 'slice') {
+      // Low sweeping cyan slice/drop shot!
+      p(22, 20 + bob, 4, 4, skin);
+      p(16, 22 + bob, 6, 2, '#1e293b');
+      p(10, 20 + bob, 6, 5, racket);
+      p(11, 21 + bob, 4, 3, 'rgba(255,255,255,0.75)');
+      p(6, 23 + bob, 10, 2, 'rgba(56,189,248,0.9)');
+    } else if (pose === 'lob') {
+      // High upward golden lob!
+      p(22, 12 + bob, 3, 6, skin);
+      p(20, 7 + bob, 3, 5, '#1e293b');
+      p(16, 2 + bob, 7, 5, racket);
+      p(17, 3 + bob, 5, 3, 'rgba(255,255,255,0.75)');
+      p(12, 2 + bob, 4, 3, 'rgba(250,204,21,0.9)');
+    } else if (pose === 'lunge') {
+      // Wide stretched diving reach!
+      p(23, 17 + bob, 5, 3, skin);
+      p(27, 15 + bob, 3, 2, '#1e293b');
+      p(26, 10 + bob, 5, 6, racket);
+      p(4, 24 + bob, 4, 2, 'rgba(255,255,255,0.75)');
     } else if (pose === 'swing_fh') {
-      // Forehand follow-through across body + bright pixel swoosh!
       p(22, 16 + bob, 3, 5, skin);
       p(15, 12 + bob, 7, 2, '#1e293b');
       p(8, 8 + bob, 7, 6, racket);
       p(9, 9 + bob, 5, 4, 'rgba(255,255,255,0.75)');
-      // Crisp white motion arc
       p(24, 10 + bob, 2, 5, 'rgba(255,255,255,0.85)');
       p(21, 7 + bob, 4, 2, 'rgba(255,255,255,0.85)');
     } else if (pose === 'swing_bh') {
-      // Backhand follow-through to the right
       p(23, 15 + bob, 4, 4, skin);
       p(25, 9 + bob, 6, 7, racket);
       p(26, 10 + bob, 4, 5, 'rgba(255,255,255,0.75)');
       p(4, 13 + bob, 3, 5, 'rgba(255,255,255,0.85)');
     } else {
-      // Ready stance holding racket out cleanly
       p(23, 18 + bob, 3, 6, skin);
       p(24, 14 + bob, 2, 5, '#1e293b');
       p(23, 8 + bob, 6, 7, racket);
@@ -197,7 +285,13 @@
   }
 
   function createPlayerSpriteSet(appearance, racketColor, shoeColor, isOpponent, jerseyNum) {
-    const poses = ['idle1', 'idle2', 'run1', 'run2', 'run3', 'run4', 'charge', 'serve', 'swing_fh', 'swing_bh'];
+    const poses = [
+      'idle1', 'idle2', 'run1', 'run2', 'run3', 'run4',
+      'run_l1', 'run_l2', 'run_r1', 'run_r2',
+      'charge', 'serve', 'serve_hit', 'swing_fh', 'swing_bh',
+      'slice', 'lob', 'smash', 'lunge', 'dive_l', 'dive_r',
+      'celebrate', 'kneel_win', 'sad',
+    ];
     const textures = {};
     poses.forEach((pose) => {
       const c = document.createElement('canvas');
@@ -526,6 +620,28 @@
       this.drillRing.position.y = 0.04;
       this.drillRing.visible = false;
       this.scene.add(this.drillRing);
+
+      // Pool of 36 3D Pixel Dust / Spark Particles!
+      this.particleMeshes = [];
+      for (let i = 0; i < 36; i++) {
+        const pm = new THREE.Mesh(
+          new THREE.BoxGeometry(0.14, 0.14, 0.14),
+          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })
+        );
+        pm.visible = false;
+        this.scene.add(pm);
+        this.particleMeshes.push(pm);
+      }
+
+      // Expanding 3D Bounce Ripple Ring on court!
+      this.bounceRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.24, 0.36, 20),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide })
+      );
+      this.bounceRing.rotation.x = -Math.PI / 2;
+      this.bounceRing.position.y = 0.035;
+      this.bounceRing.visible = false;
+      this.scene.add(this.bounceRing);
     }
 
     setupMatchScene(surface, playerCfg, oppCfg, mode, doublesExtras = null) {
@@ -836,11 +952,27 @@
     }
 
     _pickPose(actor, time) {
+      if (actor.kneelTimer > 0) return 'kneel_win';
+      if (actor.sadTimer > 0) return 'sad';
+      if (actor.celebrateTimer > 0) return 'celebrate';
       if (actor.servingPhase === 'meter') return 'serve';
-      if (actor.swingTimer > 0) return (actor.swingSide || 1) > 0 ? 'swing_fh' : 'swing_bh';
+      if (actor.swingTimer > 0) {
+        if (actor.lastShotType === 'serve_hit') return 'serve_hit';
+        if (actor.lastShotType === 'smash') return 'smash';
+        if (actor.isLunge) return (actor.swingSide || 1) > 0 ? 'dive_r' : 'dive_l';
+        if (actor.lastShotType === 'slice' || actor.lastShotType === 'drop') return 'slice';
+        if (actor.lastShotType === 'lob') return 'lob';
+        return (actor.swingSide || 1) > 0 ? 'swing_fh' : 'swing_bh';
+      }
       if (actor.charging) return 'charge';
-      const spd = Math.hypot(actor.vx || 0, actor.vy || 0);
+      const vx = actor.vx || 0;
+      const vy = actor.vy || 0;
+      const spd = Math.hypot(vx, vy);
       if (spd > 0.08) {
+        if (Math.abs(vx) > Math.abs(vy) * 1.1 && Math.abs(vx) > 0.25) {
+          const step = Math.floor(time * (10 + spd * 3.5)) % 2;
+          return vx < 0 ? `run_l${step + 1}` : `run_r${step + 1}`;
+        }
         const frame = Math.floor(time * (10 + spd * 3.5)) % 4;
         return `run${frame + 1}`;
       }
@@ -849,24 +981,42 @@
 
     _applySpriteMotion(sprite, actor, time) {
       const spd = Math.hypot(actor.vx || 0, actor.vy || 0);
-      // Natural BallSZN body lean into movement direction + athletic squash & stretch on swing/serve!
-      const lean = spd > 0.08 ? Math.max(-0.14, Math.min(0.14, -(actor.vx || 0) * 0.085)) : 0;
-      sprite.material.rotation = lean;
+      let lean = spd > 0.08 ? Math.max(-0.14, Math.min(0.14, -(actor.vx || 0) * 0.085)) : 0;
 
       let sx = 2.05;
       let sy = 2.42;
       let hopY = 0;
-      if (actor.swingTimer > 0) {
-        const p = actor.swingTimer / 0.24;
-        sx = 2.05 * (1 + 0.12 * Math.sin(p * Math.PI));
-        sy = 2.42 * (1 - 0.06 * Math.sin(p * Math.PI));
-        hopY = 0.14 * Math.sin(p * Math.PI);
+      if (actor.kneelTimer > 0) {
+        sy = 2.15;
+        hopY = -0.14;
+      } else if (actor.sadTimer > 0) {
+        sy = 2.28;
+        lean = Math.sin(time * 10) * 0.05;
+      } else if (actor.celebrateTimer > 0) {
+        hopY = Math.abs(Math.sin(time * 12)) * 0.34;
+        sy = 2.52;
+      } else if (actor.swingTimer > 0) {
+        const p = actor.swingTimer / 0.28;
+        if (actor.lastShotType === 'smash' || actor.lastShotType === 'serve_hit') {
+          hopY = 0.56 * Math.sin(p * Math.PI);
+          sy = 2.56;
+        } else if (actor.isLunge) {
+          lean = (actor.swingSide || 1) > 0 ? -0.28 : 0.28;
+          sx = 2.32;
+          sy = 2.18;
+          hopY = 0.08 * Math.sin(p * Math.PI);
+        } else {
+          sx = 2.05 * (1 + 0.12 * Math.sin(p * Math.PI));
+          sy = 2.42 * (1 - 0.06 * Math.sin(p * Math.PI));
+          hopY = 0.14 * Math.sin(p * Math.PI);
+        }
       } else if (actor.servingPhase === 'meter') {
         sy = 2.52;
         hopY = 0.12;
       } else if (spd > 0.08) {
         hopY = Math.abs(Math.sin(time * 13)) * 0.14;
       }
+      sprite.material.rotation = lean;
       sprite.scale.set(sx, sy, 1);
       return hopY;
     }
@@ -874,6 +1024,7 @@
     renderFrame(state) {
       const {
         player, opponent, partner, opp2, ball, targetMarker, drillTarget,
+        particles, bounceEffect,
         scoreInfo, time, crowdExcitement, shakeTime, shakeMag, mode, phase,
       } = state;
 
@@ -995,6 +1146,34 @@
         this.drillRing.visible = false;
       }
 
+      // Render 3D Pixel Dust & Spark Particles!
+      const pList = particles || [];
+      for (let i = 0; i < this.particleMeshes.length; i++) {
+        const pm = this.particleMeshes[i];
+        const pt = pList[i];
+        if (pt && pt.life > 0) {
+          pm.visible = true;
+          pm.position.set(pt.x * SX, Math.max(0.08, pt.z * SY + 0.08), pt.y * SZ);
+          pm.material.color.set(pt.color || '#ffffff');
+          pm.material.opacity = Math.max(0, Math.min(1, pt.life / pt.maxLife));
+          const sc = (pt.size || 2) * 0.45;
+          pm.scale.setScalar(sc);
+        } else {
+          pm.visible = false;
+        }
+      }
+
+      // Expanding 3D Court Bounce Ripple Ring!
+      if (bounceEffect && bounceEffect.timer > 0) {
+        const prog = 1 - bounceEffect.timer / 0.35;
+        this.bounceRing.visible = true;
+        this.bounceRing.position.set(bounceEffect.x * SX, 0.035, bounceEffect.y * SZ);
+        this.bounceRing.scale.setScalar(1 + prog * 2.2);
+        this.bounceRing.material.opacity = (1 - prog) * 0.65;
+      } else {
+        this.bounceRing.visible = false;
+      }
+
       // Animate Pixel Crowd cheering!
       const cSpd = crowdExcitement > 0.2 ? 14 : 2.6;
       const cAmp = crowdExcitement > 0.2 ? 0.36 : 0.06;
@@ -1023,7 +1202,27 @@
       const H = this.overlayCanvas.height;
       ctx.clearRect(0, 0, W, H);
 
-      const { player, popups, banner, mode, phase, greenZone, servingPrompt } = state;
+      const { player, popups, banner, mode, phase, greenZone, servingPrompt, aimX } = state;
+
+      // Subtle directional aim arrow when charging or serving with Left/Right held!
+      if (Math.abs(aimX || 0) > 0.15 && (player.charging || player.servingPhase === 'meter')) {
+        const pFrom = this._projectToOverlay(player.x, player.y - 0.15, 0.05);
+        const pTo = this._projectToOverlay(player.x + aimX * 0.65, player.y - 0.85, 0.05);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(74, 222, 128, 0.78)';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(pFrom.x, pFrom.y);
+        ctx.lineTo(pTo.x, pTo.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#4ade80';
+        ctx.beginPath();
+        ctx.arc(pTo.x, pTo.y, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       // Crisp BallSZN-Style Pixel Popups ("MÜKEMMEL!", "183 KM/H")
       for (const pop of popups) {
@@ -1063,18 +1262,19 @@
         ctx.restore();
       }
 
+      // Serve Prompt positioned cleanly near top-center (never overlaps near player's feet!)
       if (servingPrompt) {
-        const pw = 480, ph = 34;
-        const px = (W - pw) / 2, py = H - 46;
-        ctx.fillStyle = 'rgba(2,6,23,0.88)';
+        const pw = 440, ph = 32;
+        const px = (W - pw) / 2, py = 64;
+        ctx.fillStyle = 'rgba(2,6,23,0.84)';
         ctx.fillRect(px, py, pw, ph);
         ctx.strokeStyle = '#4ade80';
         ctx.lineWidth = 2;
         ctx.strokeRect(px, py, pw, ph);
         ctx.fillStyle = '#4ade80';
-        ctx.font = 'bold 15px "Chakra Petch", monospace';
+        ctx.font = 'bold 14px "Chakra Petch", monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(servingPrompt, W / 2, py + 22);
+        ctx.fillText(servingPrompt, W / 2, py + 21);
       }
     }
 
