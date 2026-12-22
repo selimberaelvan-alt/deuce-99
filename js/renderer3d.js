@@ -642,6 +642,14 @@
       this.bounceRing.position.y = 0.035;
       this.bounceRing.visible = false;
       this.scene.add(this.bounceRing);
+
+      // 3D Racket-Ball Contact Shockwave Ring!
+      this.impactRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.18, 0.34, 24),
+        new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0, side: THREE.DoubleSide })
+      );
+      this.impactRing.visible = false;
+      this.scene.add(this.impactRing);
     }
 
     setupMatchScene(surface, playerCfg, oppCfg, mode, doublesExtras = null) {
@@ -1024,7 +1032,7 @@
     renderFrame(state) {
       const {
         player, opponent, partner, opp2, ball, targetMarker, drillTarget,
-        particles, bounceEffect,
+        particles, bounceEffect, impactEffect,
         scoreInfo, time, crowdExcitement, shakeTime, shakeMag, mode, phase,
       } = state;
 
@@ -1095,12 +1103,22 @@
         this.ballMesh.visible = true;
         this.ballShadow.visible = true;
         this.ballMesh.position.set(ball.x * SX, Math.max(0.24, ball.z * SY + 0.24), ball.y * SZ);
+        const speedMag = Math.hypot(ball.vx || 0, ball.vy || 0);
+        const stretch = Math.min(1.28, 1 + speedMag * 0.055);
+        this.ballMesh.scale.set(1 / Math.sqrt(stretch), 1 / Math.sqrt(stretch), stretch);
+        this.ballMesh.rotation.x += speedMag * 0.14;
         this.ballShadow.position.set(ball.x * SX, 0.03, ball.y * SZ);
         const sScale = Math.max(0.45, 1.15 - ball.z * 0.45);
         this.ballShadow.scale.set(sScale, sScale, 1);
 
         const trailColor =
-          ball.quality === 'perfect' ? 0x4ade80 : ball.shotType === 'slice' ? 0x38bdf8 : ball.shotType === 'lob' ? 0xfacc15 : 0xd9f99d;
+          ball.shotType === 'smash' ? 0xf97316
+          : ball.shotType === 'volley' ? 0x22d3ee
+          : ball.shotType === 'drop' ? 0xc084fc
+          : ball.quality === 'perfect' ? 0x4ade80
+          : ball.shotType === 'slice' ? 0x38bdf8
+          : ball.shotType === 'lob' ? 0xfacc15
+          : 0xd9f99d;
         for (let i = 0; i < this.trailMeshes.length; i++) {
           const tm = this.trailMeshes[i];
           const tPt = ball.trail[i];
@@ -1108,9 +1126,9 @@
             tm.visible = true;
             tm.position.set(tPt.x * SX, Math.max(0.2, tPt.z * SY + 0.2), tPt.y * SZ);
             const f = (i + 1) / this.trailMeshes.length;
-            tm.scale.setScalar(f * 0.9);
+            tm.scale.setScalar(f * (ball.shotType === 'smash' ? 1.15 : 0.92));
             tm.material.color.setHex(trailColor);
-            tm.material.opacity = f * 0.55;
+            tm.material.opacity = f * (ball.shotType === 'smash' ? 0.72 : 0.58);
           } else {
             tm.visible = false;
           }
@@ -1172,6 +1190,20 @@
         this.bounceRing.material.opacity = (1 - prog) * 0.65;
       } else {
         this.bounceRing.visible = false;
+      }
+
+      // Expanding 3D Racket-Ball Impact Shockwave Ring!
+      if (impactEffect && impactEffect.timer > 0) {
+        const maxT = impactEffect.maxTimer || 0.24;
+        const prog = 1 - impactEffect.timer / maxT;
+        this.impactRing.visible = true;
+        this.impactRing.position.set(impactEffect.x * SX, Math.max(0.45, impactEffect.z * SY + 0.28), impactEffect.y * SZ);
+        this.impactRing.lookAt(this.camera.position);
+        this.impactRing.scale.setScalar(0.8 + prog * 2.8);
+        this.impactRing.material.color.set(impactEffect.color || '#4ade80');
+        this.impactRing.material.opacity = (1 - prog) * 0.85;
+      } else {
+        this.impactRing.visible = false;
       }
 
       // Animate Pixel Crowd cheering!

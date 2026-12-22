@@ -275,6 +275,9 @@
       this.particles = [];
       this.popups = [];
       this.bounceEffect = { x: 0, y: 0, timer: 0 };
+      this.impactEffect = { x: 0, y: 0, z: 0.25, color: '#4ade80', timer: 0, maxTimer: 0.24 };
+      this.hotStreak = 0;
+      this.lowStaminaWarned = false;
       this.banner = { text: '', color: '#4ade80', timer: 0 };
       this.ledFlash = '';
       this.ledFlashTimer = 0;
@@ -710,24 +713,79 @@
 
       const pwr = this.player.stats.power;
       const vol = this.player.stats.volley;
-      const isVolley = this.player.y < 0.48 && this.ball.bounces === 0;
+      const isVolley =
+        this.player.y < 0.56 &&
+        this.ball.bounces === 0 &&
+        effectiveShot !== 'smash' &&
+        effectiveShot !== 'lob' &&
+        effectiveShot !== 'drop';
+      if (isVolley) {
+        effectiveShot = 'volley';
+        this.player.lastShotType = 'volley';
+        // Crisp net volleys angle sharper into open court
+        targetX = Math.max(-courtMaxX, Math.min(courtMaxX, targetX * 1.12));
+        targetY = Math.max(-0.78, Math.min(-0.34, targetY + 0.14));
+      }
       const statBoost = ((isVolley ? vol : pwr) - 50) / 49;
 
       let flightTime = 0.86 - statBoost * 0.17;
       if (effectiveShot === 'smash') {
-        flightTime *= 0.66;
-        this.shakeTime = 0.16;
-        this.shakeMag = 3.8;
-        this._spawnSparks(this.ball.x, this.ball.y, this.ball.z, '#f97316', 14);
+        flightTime *= 0.64;
+        this.hitStop = 0.055;
+        this.shakeTime = 0.17;
+        this.shakeMag = 4.2;
+        this._spawnSparks(this.ball.x, this.ball.y, this.ball.z, '#f97316', 16);
         this._addPopup(this.player.x, this.player.y, 0.44, '🔥 SMAÇ!!', '#f97316', true);
+      } else if (effectiveShot === 'volley') {
+        flightTime *= quality === 'perfect' ? 0.72 : 0.82;
+        this.shakeTime = 0.09;
+        this.shakeMag = 2.0;
+        this._adjustGrade(3.5);
+        this._spawnSparks(this.ball.x, this.ball.y, this.ball.z, '#22d3ee', 10);
+        this._addPopup(this.player.x, this.player.y, 0.42, '⚡ FİLE VOLESİ!', '#22d3ee', true);
       } else if (effectiveShot === 'topspin') {
         flightTime *= quality === 'perfect' ? 0.77 : quality === 'good' ? 0.94 : 1.08;
       } else if (effectiveShot === 'slice') {
         flightTime *= quality === 'perfect' ? 0.94 : 1.08;
       } else if (effectiveShot === 'drop') {
         flightTime = 0.72 - ((vol - 50) / 49) * 0.08;
+        this._addPopup(this.player.x, this.player.y, 0.40, '🪶 DROP SHOT!', '#c084fc', false);
       } else if (effectiveShot === 'lob') {
         flightTime = 1.32;
+      }
+
+      // Trigger 3D racket-ball contact shockwave ring!
+      const impactColor =
+        effectiveShot === 'smash' ? '#f97316'
+        : effectiveShot === 'volley' ? '#22d3ee'
+        : effectiveShot === 'drop' ? '#c084fc'
+        : quality === 'perfect' ? '#4ade80'
+        : effectiveShot === 'slice' ? '#38bdf8'
+        : '#facc15';
+      this.impactEffect = {
+        x: this.ball.x,
+        y: this.ball.y,
+        z: Math.max(0.14, this.ball.z),
+        color: impactColor,
+        timer: quality === 'perfect' || effectiveShot === 'smash' ? 0.28 : 0.20,
+        maxTimer: quality === 'perfect' || effectiveShot === 'smash' ? 0.28 : 0.20,
+      };
+
+      // Hot-streak momentum & stamina management
+      if (quality === 'perfect' || effectiveShot === 'smash') {
+        this.hotStreak++;
+        if (this.hotStreak >= 3) {
+          flightTime *= 0.96;
+          this.player.stamina = Math.min(100, this.player.stamina + 3);
+        }
+      } else if (quality === 'late') {
+        this.hotStreak = 0;
+      }
+      if (this.player.stamina < 28 && !this.lowStaminaWarned) {
+        this.lowStaminaWarned = true;
+        this._addPopup(this.player.x, this.player.y, 0.50, '⚡ ENERJİ DÜŞÜK!', '#ef4444', false);
+      } else if (this.player.stamina > 45) {
+        this.lowStaminaWarned = false;
       }
 
       flightTime /= this.surface.ballSpeedMult;
@@ -745,7 +803,7 @@
         'player',
         quality,
         false,
-        1
+        this.player.swingSide || 1
       );
 
       this.targetMarker.active = false;
@@ -753,11 +811,14 @@
       if (quality === 'perfect') {
         this.matchStats.perfects++;
         this._adjustGrade(4.5);
-        this.hitStop = 0.04;
-        this.shakeTime = 0.12;
-        this.shakeMag = 2.8;
+        this.hitStop = Math.max(this.hitStop, 0.04);
+        this.shakeTime = Math.max(this.shakeTime, 0.12);
+        this.shakeMag = Math.max(this.shakeMag, 2.8);
         this.crowdExcitement = Math.min(1, this.crowdExcitement + 0.35);
         this._spawnSparks(this.ball.x, this.ball.y, this.ball.z, '#4ade80', 10);
+        if (this.hotStreak >= 3) {
+          this._addPopup(this.player.x, this.player.y, 0.48, `🔥 SERİ x${this.hotStreak}!`, '#facc15', true);
+        }
         const tag = effectiveShot === 'drop' ? 'MÜKEMMEL DROP!' : effectiveShot === 'lob' ? 'ALTIN LOB!' : 'MÜKEMMEL!';
         this._addPopup(this.player.x, this.player.y, 0.38, tag, '#4ade80', true);
         if (this.matchStats.rallyCount % 2 === 1) {
@@ -802,8 +863,22 @@
       b.targetY = ty;
       b.trail = [];
 
-      let g = shotType === 'topspin' ? 2.25 : shotType === 'slice' ? 1.32 : shotType === 'drop' ? 1.55 : shotType === 'lob' ? 1.65 : 1.85;
-      let t = Math.max(0.38, flightTime);
+      let g =
+        shotType === 'topspin' ? 2.30
+        : shotType === 'smash' ? 2.55
+        : shotType === 'volley' ? 1.50
+        : shotType === 'slice' ? 1.28
+        : shotType === 'drop' ? 1.55
+        : shotType === 'lob' ? 1.65
+        : 1.85;
+      let t = Math.max(0.36, flightTime);
+
+      // Subtle lateral spin curve (slice bends wide, perfect topspin curves cleanly)
+      const sideSign = serveSide >= 0 ? 1 : -1;
+      const spinX =
+        shotType === 'slice' ? sideSign * 0.42
+        : shotType === 'topspin' && quality === 'perfect' ? -sideSign * 0.16
+        : 0;
 
       // Ensure realistic net clearance for intended valid shots
       const vyRaw = (ty - fy) / t;
@@ -821,10 +896,11 @@
         }
       }
 
-      b.vx = (tx - fx) / t;
+      b.vx = (tx - fx - 0.5 * spinX * t * t) / t;
       b.vy = (ty - fy) / t;
       b.vz = vz;
       b.gravity = g;
+      b.spinX = spinX;
 
       // Show landing target marker when ball is coming toward player!
       if (hitter === 'opponent' || hitter === 'machine') {
@@ -860,6 +936,7 @@
       if (this.opponent.celebrateTimer > 0) this.opponent.celebrateTimer = Math.max(0, this.opponent.celebrateTimer - dt);
       if (this.opponent.sadTimer > 0) this.opponent.sadTimer = Math.max(0, this.opponent.sadTimer - dt);
       if (this.bounceEffect.timer > 0) this.bounceEffect.timer = Math.max(0, this.bounceEffect.timer - dt);
+      if (this.impactEffect.timer > 0) this.impactEffect.timer = Math.max(0, this.impactEffect.timer - dt);
       if (this.partner && this.partner.swingTimer > 0) this.partner.swingTimer = Math.max(0, this.partner.swingTimer - dt);
       if (this.opp2 && this.opp2.swingTimer > 0) this.opp2.swingTimer = Math.max(0, this.opp2.swingTimer - dt);
       if (this.banner.timer > 0) this.banner.timer = Math.max(0, this.banner.timer - dt);
@@ -1278,6 +1355,9 @@
       if (!b.active) return;
 
       const prevY = b.y;
+      if (b.bounces === 0 && b.spinX) {
+        b.vx += b.spinX * dt;
+      }
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       b.vz -= b.gravity * dt;
@@ -1322,7 +1402,7 @@
         b.bounces++;
         this.bounceEffect = { x: b.x, y: b.y, timer: 0.35 };
         CourtSZN.audio.playBounce(this.surface.id);
-        this._spawnSparks(b.x, b.y, 0.01, this.surface.dustColor, 6);
+        this._spawnSparks(b.x, b.y, 0.01, this.surface.dustColor, this.surface.bounceParticles || 7);
 
         if (b.bounces === 1) {
           // Drill mode target check!
@@ -1361,23 +1441,32 @@
           return;
         }
 
-        // Bounce physics response based on surface & spin!
+        // Authentic surface + spin bounce physics!
         let rest = this.surface.bounceRestitution;
         let fric = this.surface.bounceFriction;
+        const kick = this.surface.topspinKick || 1.08;
+        const skid = this.surface.sliceSkid || 1.04;
         if (b.shotType === 'topspin') {
-          rest *= 1.08;
+          rest *= kick;
           fric *= 1.04;
+        } else if (b.shotType === 'smash') {
+          rest *= 1.18;
+          fric *= 1.08;
+        } else if (b.shotType === 'volley') {
+          rest *= 0.80;
+          fric *= 0.96;
         } else if (b.shotType === 'slice') {
-          rest *= 0.72;
-          fric *= 0.85;
+          rest *= 0.68 / Math.max(0.85, skid * 0.92);
+          fric *= 0.86 * skid;
         } else if (b.shotType === 'drop') {
-          rest *= 0.56;
-          fric *= 0.52;
+          rest *= 0.52;
+          fric *= 0.46;
         }
 
         b.vz = Math.abs(b.vz) * rest;
         b.vx *= fric;
         b.vy *= fric;
+        b.spinX = 0;
       }
 
       // Safety out-of-arena bounds
@@ -1788,6 +1877,7 @@
           drillTarget: this.drill.target,
           particles: this.particles,
           bounceEffect: this.bounceEffect,
+          impactEffect: this.impactEffect,
           popups: this.popups,
           banner: this.banner,
           scoreInfo,
