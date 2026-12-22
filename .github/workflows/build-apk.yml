@@ -34,6 +34,16 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Apply custom DEUCE 99 Android app icon
+        run: |
+          for d in android/app/src/main/res/mipmap-*; do
+            if [ -d "$d" ]; then
+              cp icon.png "$d/ic_launcher.png" || true
+              cp icon.png "$d/ic_launcher_round.png" || true
+              cp icon.png "$d/ic_launcher_foreground.png" || true
+            fi
+          done
+
       - name: Build Debug APK
         run: |
           cd android
