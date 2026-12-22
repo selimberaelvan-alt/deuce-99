@@ -1,0 +1,9 @@
+{
+  "appId": "com.deuce99.tennis",
+  "appName": "DEUCE 99",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "backgroundColor": "#080d1a"
+  }
+}
