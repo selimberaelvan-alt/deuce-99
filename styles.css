@@ -1674,3 +1674,71 @@ body.mobile-native .title-meta-row {
   border-color: #020617;
   box-shadow: 2px 2px 0 #020617;
 }
+
+/* ==================== HAWK-EYE LINE CHALLENGE ==================== */
+.hawkeye-prompt {
+  position: absolute;
+  bottom: 46px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(8, 13, 26, 0.9);
+  backdrop-filter: blur(8px);
+  border: 2px solid var(--gold);
+  border-radius: 8px;
+  padding: 6px 10px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+  pointer-events: auto;
+}
+
+.hawkeye-modal {
+  max-width: 440px;
+  padding: 14px;
+  text-align: center;
+}
+
+.hawkeye-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--gold);
+  margin-bottom: 10px;
+}
+
+#hawkeye-canvas {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  border: 2px solid var(--border-bright);
+  display: block;
+  background: #020617;
+}
+
+.hawkeye-verdict {
+  margin-top: 10px;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #0b1224;
+  border: 2px solid var(--border);
+  color: #f8fafc;
+}
+
+.hawkeye-verdict.in {
+  background: rgba(22, 101, 52, 0.85);
+  border-color: var(--green-bright);
+  color: #ffffff;
+}
+
+.hawkeye-verdict.out {
+  background: rgba(153, 27, 27, 0.85);
+  border-color: var(--red);
+  color: #ffffff;
+}

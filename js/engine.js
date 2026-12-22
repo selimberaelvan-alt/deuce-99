@@ -303,9 +303,13 @@
         pPts: 0,
         oPts: 0,
         tiebreak: false,
+        isSuperTiebreak: false,
+        tiebreakFirstServer: 'player',
         server: 'player', // 'player' | 'opponent'
+        challenges: 3,
         faults: 0,
       };
+      this.pendingChallenge = null;
 
       this.gradeScore = 58; // Starts at C+
       this.matchStats = {
@@ -592,7 +596,11 @@
       let quality = 'good';
       let isFault = false;
 
-      if (m > gz.max + 0.03) {
+      if (m > 0.975) {
+        this._addPopup(this.player.x, this.player.y, 0.44, 'AYAK HATASI! (FOOT FAULT)', '#ef4444', true);
+        this._handleServeFault('AYAK HATASI! • 2. SERVİS');
+        return;
+      } else if (m > gz.max + 0.03) {
         isFault = true;
         quality = 'fault';
       } else if (m >= gz.min && m <= gz.max) {
@@ -1045,6 +1053,18 @@
         return;
       }
 
+      // Hawk-Eye Challenge Prompt countdown (auto-skips cleanly if player doesn't challenge)
+      if (this.phase === 'challenge_prompt') {
+        this.phaseTimer -= dt;
+        if (this.phaseTimer <= 0) {
+          this.skipChallenge();
+        }
+        return;
+      }
+      if (this.phase === 'hawkeye_replay') {
+        return;
+      }
+
       // Active Rally
       if (this.phase === 'rally') {
         this._updatePlayerMovement(dt);
@@ -1057,6 +1077,53 @@
         }
         this._updateBall(dt);
       }
+    }
+
+    triggerChallenge() {
+      if (this.phase !== 'challenge_prompt' || !this.pendingChallenge) return;
+      this.phase = 'hawkeye_replay';
+      this._emitHud();
+      if (this.callbacks.onHawkEye) {
+        this.callbacks.onHawkEye(this.pendingChallenge);
+      } else {
+        this.resolveHawkEye();
+      }
+    }
+
+    skipChallenge() {
+      if (this.phase !== 'challenge_prompt' || !this.pendingChallenge) return;
+      const ch = this.pendingChallenge;
+      this.pendingChallenge = null;
+      if (ch.isServe) {
+        this._handleServeFault();
+      } else {
+        this._resolveOutOrNet('opponent', 'DIŞARI (OUT)!');
+      }
+      this._emitHud();
+    }
+
+    resolveHawkEye() {
+      if (!this.pendingChallenge) return;
+      const ch = this.pendingChallenge;
+      this.pendingChallenge = null;
+      if (ch.overturned) {
+        this._adjustGrade(6);
+        this.crowdExcitement = 1.0;
+        this._showBanner('🦅 ŞAHİN GÖZÜ: İÇERİDE!', '#4ade80', 1.6);
+        this._setCommentary(`KARAR BOZULDU! Top ${ch.mm} mm içeride! İtiraz hakkın korundu!`);
+        CourtSZN.audio.playGameWin();
+        this._awardPoint('player', ch.isServe ? 'ace' : 'winner');
+      } else {
+        this.score.challenges = Math.max(0, this.score.challenges - 1);
+        this._showBanner(`🦅 DIŞARIDA (${ch.mm} mm)`, '#ef4444', 1.45);
+        this._setCommentary(`ŞAHİN GÖZÜ: Top ${ch.mm} mm dışarıda. Kalan itiraz: ${this.score.challenges}`);
+        if (ch.isServe) {
+          this._handleServeFault();
+        } else {
+          this._resolveOutOrNet('opponent', 'DIŞARI (OUT)!');
+        }
+      }
+      this._emitHud();
     }
 
     _updatePlayerMovement(dt) {
@@ -1400,6 +1467,9 @@
             this._addPopup(b.x, 0, 0.25, 'FİLE!', '#ef4444', false);
             this.drill.streak = 0;
             this._endDrillShot();
+          } else if (b.isServe) {
+            // Authentic Tennis Rule: 1st serve into net is a FAULT (2nd serve), not an instant lost point!
+            this._handleServeFault('FİLE FAULÜ • 2. SERVİS');
           } else {
             this._resolveOutOrNet(b.lastHitter === 'player' ? 'opponent' : 'player', 'FİLEDE KALDI!');
           }
@@ -1426,6 +1496,34 @@
             // Check IN or OUT on 1st bounce!
             const inBounds = this._isFirstBounceIn(b);
             if (!inBounds) {
+              // Hawk-Eye Challenge opportunity on close player OUT calls!
+              if (b.lastHitter === 'player' && this.score.challenges > 0) {
+                const distOut = this._calcOutDistance(b);
+                if (distOut <= 0.16) {
+                  b.active = false;
+                  const overturnChance = distOut < 0.08 ? 0.48 : 0.28;
+                  const overturned = Math.random() < overturnChance;
+                  const mm = Math.max(1, Math.round((overturned ? Math.random() * 6 + 1 : distOut * 65 + 1.5) * 10) / 10);
+                  this.pendingChallenge = {
+                    x: b.x,
+                    y: b.y,
+                    distOut,
+                    isServe: b.isServe,
+                    overturned,
+                    mm,
+                    surfaceColor: this.surface.courtColor,
+                    outerColor: this.surface.outerColor,
+                    lineColor: this.surface.lineColor,
+                  };
+                  this.phase = 'challenge_prompt';
+                  this.phaseTimer = 3.8;
+                  CourtSZN.audio.playFault();
+                  this._addPopup(b.x, b.y, 0.25, 'DIŞARI? (ÇOK YAKIN!)', '#facc15', true);
+                  this._setCommentary('ÇOK YAKIN ÇİZGİ TOPU! Şahin Gözü ile itiraz edebilirsin!');
+                  this._emitHud();
+                  return;
+                }
+              }
               if (b.isServe) {
                 this._handleServeFault();
               } else {
@@ -1514,6 +1612,27 @@
       }
     }
 
+    _calcOutDistance(b) {
+      const margin = 0.04;
+      if (b.isServe) {
+        const yMin = -0.52 - margin;
+        const yOver = b.y < yMin ? yMin - b.y : b.y > 0 ? b.y : 0;
+        let xOver = 0;
+        if (b.serveSide > 0) {
+          if (b.x > margin) xOver = b.x - margin;
+          else if (b.x < -1.0 - margin) xOver = -1.0 - margin - b.x;
+        } else {
+          if (b.x < -margin) xOver = -margin - b.x;
+          else if (b.x > 1.0 + margin) xOver = b.x - (1.0 + margin);
+        }
+        return Math.hypot(xOver, yOver);
+      }
+      const xLim = (this.isDoubles ? 1.34 : 1.0) + margin;
+      const xOver = Math.max(0, Math.abs(b.x) - xLim);
+      const yOver = b.y < -1.0 - margin ? -1.0 - margin - b.y : b.y > 0 ? b.y : 0;
+      return Math.hypot(xOver, yOver);
+    }
+
     _evaluateDrillBounce(x, y, quality) {
       const t = this.drill.target;
       const inCourt = y <= 0 && y >= -1.04 && Math.abs(x) <= 1.04;
@@ -1545,7 +1664,7 @@
       this._emitHud();
     }
 
-    _handleServeFault() {
+    _handleServeFault(customBanner) {
       this.ball.active = false;
       this.score.faults++;
       CourtSZN.audio.playFault();
@@ -1562,7 +1681,7 @@
         this._showBanner('ÇİFT HATA!', '#ef4444', 1.3);
         this._awardPoint(winner, 'double_fault');
       } else {
-        this._showBanner('FAUL • 2. SERVİS', '#f97316', 1.05);
+        this._showBanner(customBanner || 'FAUL • 2. SERVİS', '#f97316', 1.1);
         this._setCommentary(pickRand(CourtSZN.data.COMMENTARY.fault));
         this.phase = 'point_end';
         this.phaseTimer = 1.05;
@@ -1634,27 +1753,23 @@
       // Check Game / Tiebreak win
       let gameWinner = null;
       if (this.score.tiebreak) {
-        // Real 7-pt tiebreak for 6-game sets, fast 5-pt tiebreak for quick formats!
-        const tbTarget = this.gamesToWin >= 6 ? 7 : 5;
+        // Authentic 10-pt Super Tiebreak in deciding sets, 7-pt in 6-game sets, 5-pt in quick formats!
+        const tbTarget = this.score.isSuperTiebreak ? 10 : this.gamesToWin >= 6 ? 7 : 5;
         if (this.score.pPts >= tbTarget && this.score.pPts - this.score.oPts >= 2) gameWinner = 'player';
         else if (this.score.oPts >= tbTarget && this.score.oPts - this.score.pPts >= 2) gameWinner = 'opponent';
         const totalTb = this.score.pPts + this.score.oPts;
         if (totalTb % 2 === 1) {
           this.score.server = this.score.server === 'player' ? 'opponent' : 'player';
         }
-      } else {
-        // Authentic tennis scoring: 0, 15, 30, 40 -> Deuce (win by 2 on 6-game real sets, golden point on quick!)
-        const needTwo = this.gamesToWin >= 6;
-        if (needTwo) {
-          if (this.score.pPts >= 4 && this.score.pPts - this.score.oPts >= 2) gameWinner = 'player';
-          else if (this.score.oPts >= 4 && this.score.oPts - this.score.pPts >= 2) gameWinner = 'opponent';
-        } else {
-          if (this.score.pPts >= 4 && this.score.pPts >= this.score.oPts + 1 && (this.score.pPts - this.score.oPts >= 2 || this.score.oPts >= 3)) {
-            gameWinner = 'player';
-          } else if (this.score.oPts >= 4 && this.score.oPts >= this.score.pPts + 1 && (this.score.oPts - this.score.pPts >= 2 || this.score.pPts >= 3)) {
-            gameWinner = 'opponent';
-          }
+        if (!gameWinner && totalTb > 0 && totalTb % 6 === 0) {
+          this.player.stamina = Math.min(100, this.player.stamina + 10);
+          this.opponent.stamina = Math.min(100, this.opponent.stamina + 10);
+          this._showBanner('🔄 TIEBREAK SAHA DEĞİŞİMİ', '#38bdf8', 1.25);
         }
+      } else {
+        // Authentic Tennis Scoring in ALL match formats: 0, 15, 30, 40 -> Deuce -> Advantage (win by 2)!
+        if (this.score.pPts >= 4 && this.score.pPts - this.score.oPts >= 2) gameWinner = 'player';
+        else if (this.score.oPts >= 4 && this.score.oPts - this.score.pPts >= 2) gameWinner = 'opponent';
       }
 
       if (gameWinner) {
@@ -1672,29 +1787,56 @@
         }
         this.score.pPts = 0;
         this.score.oPts = 0;
-        this.score.server = this.score.server === 'player' ? 'opponent' : 'player';
 
-        // Check Set Win (Authentic 6-game win-by-2 or Tiebreak winner!)
+        // Authentic Tiebreak Server Rule: after a tiebreak, the receiver of the 1st tiebreak point serves first in the next set!
+        if (this.score.tiebreak) {
+          this.score.server = this.score.tiebreakFirstServer === 'player' ? 'opponent' : 'player';
+        } else {
+          this.score.server = this.score.server === 'player' ? 'opponent' : 'player';
+        }
+
+        // Check Set Win (Authentic 6-game win-by-2 or Tiebreak / Super Tiebreak winner!)
         let setWinner = null;
         if (this.score.tiebreak) {
           setWinner = gameWinner;
           this.score.tiebreak = false;
+          this.score.isSuperTiebreak = false;
         } else if (this.gamesToWin >= 6) {
           if (this.score.pGames >= 6 && this.score.pGames - this.score.oGames >= 2) setWinner = 'player';
           else if (this.score.oGames >= 6 && this.score.oGames - this.score.pGames >= 2) setWinner = 'opponent';
           else if (this.score.pGames === 6 && this.score.oGames === 6) {
             this.score.tiebreak = true;
-            this._showBanner('TIEBREAK! (7 PUAN)', '#facc15', 1.6);
-            this._setCommentary('6-6 TIEBREAK! İLK 7 PUANA (2 FARKLA) ULAŞAN SETİ ALIR!');
+            this.score.tiebreakFirstServer = this.score.server;
+            const isDecidingSet =
+              this.setsToWin >= 2 &&
+              this.score.pSets === this.setsToWin - 1 &&
+              this.score.oSets === this.setsToWin - 1;
+            this.score.isSuperTiebreak = isDecidingSet;
+            if (isDecidingSet) {
+              this._showBanner('🔥 SUPER TIEBREAK! (10 PUAN)', '#facc15', 1.75);
+              this._setCommentary('KARAR SETİ 6-6! İLK 10 PUANA (2 FARKLA) ULAŞAN MAÇI ALIR!');
+            } else {
+              this._showBanner('TIEBREAK! (7 PUAN)', '#facc15', 1.6);
+              this._setCommentary('6-6 TIEBREAK! İLK 7 PUANA (2 FARKLA) ULAŞAN SETİ ALIR!');
+            }
           }
         } else {
           if (this.score.pGames >= this.gamesToWin) setWinner = 'player';
           else if (this.score.oGames >= this.gamesToWin) setWinner = 'opponent';
           else if (this.score.pGames === this.gamesToWin - 1 && this.score.oGames === this.gamesToWin - 1) {
             this.score.tiebreak = true;
+            this.score.tiebreakFirstServer = this.score.server;
+            this.score.isSuperTiebreak = false;
             this._showBanner('TIEBREAK! (5 PUAN)', '#facc15', 1.5);
-            this._setCommentary('TIEBREAK! İLK 5 PUANA ULAŞAN SETİ ALIR!');
+            this._setCommentary('TIEBREAK! İLK 5 PUANA (2 FARKLA) ULAŞAN SETİ ALIR!');
           }
+        }
+
+        // Authentic Odd-Game Changeover (1-0, 2-1, 3-2...): short breather + stamina recovery!
+        if (!setWinner && !this.score.tiebreak && (this.score.pGames + this.score.oGames) % 2 === 1) {
+          this.player.stamina = Math.min(100, this.player.stamina + 18);
+          this.opponent.stamina = Math.min(100, this.opponent.stamina + 18);
+          this._setCommentary('🔄 SAHA DEĞİŞİMİ! Kısa mola — oyuncular +%18 enerji topladı.');
         }
 
         if (setWinner) {
@@ -1745,15 +1887,18 @@
             return;
           }
 
-          // Start Next Set!
+          // Start Next Set! Reset per-set games, stamina boost, and 3 Hawk-Eye challenges!
           this.score.pGames = 0;
           this.score.oGames = 0;
-          this._setCommentary(`YENİ SET BAŞLIYOR! Set Skoru: ${this.score.pSets} - ${this.score.oSets}`);
+          this.score.challenges = 3;
+          this.player.stamina = Math.min(100, this.player.stamina + 25);
+          this.opponent.stamina = Math.min(100, this.opponent.stamina + 25);
+          this._setCommentary(`YENİ SET BAŞLIYOR! Set Skoru: ${this.score.pSets} - ${this.score.oSets} • 🦅 3 Şahin Gözü hakkı yenilendi!`);
         }
       } else {
-        // Authentic Break Point / Set Point / Match Point Broadcast Callouts!
+        // Authentic Break Point / Set Point / Match Point / Deuce / Advantage Callouts!
         if (!this.score.tiebreak) {
-          const pCanWinGame = this.score.pPts >= 3 && (this.gamesToWin < 6 ? this.score.pPts >= this.score.oPts : this.score.pPts > this.score.oPts);
+          const pCanWinGame = this.score.pPts >= 3 && this.score.pPts > this.score.oPts;
           const pCanWinSet = pCanWinGame && (this.gamesToWin >= 6 ? this.score.pGames >= 5 && this.score.pGames > this.score.oGames : this.score.pGames === this.gamesToWin - 1);
           const pCanWinMatch = pCanWinSet && this.score.pSets === this.setsToWin - 1;
           if (pCanWinMatch) {
@@ -1767,8 +1912,15 @@
           } else if (pCanWinGame && this.score.server === 'opponent') {
             this._showBanner('🔥 BREAK POINT!', '#f97316', 1.4);
             this._setCommentary('BREAK POINT! Rakibin servisini kırma şansı!');
-          } else if (this.score.pPts === 3 && this.score.oPts === 3) {
-            this._setCommentary(this.gamesToWin >= 6 ? 'DEUCE (40-40)! Avantaj mücadelesi!' : 'DEUCE — KARAR PUANI!');
+          } else if (this.score.pPts >= 3 && this.score.oPts >= 3) {
+            if (this.score.pPts === this.score.oPts) {
+              this._showBanner('DEUCE (40-40)', '#facc15', 1.15);
+              this._setCommentary('DEUCE (40-40)! 2 fark yapan oyunu kazanır!');
+            } else if (this.score.pPts > this.score.oPts) {
+              this._setCommentary('AVANTAJ SENDE (AD)! Bir puan daha ve oyun senin!');
+            } else {
+              this._setCommentary('AVANTAJ RAKİPTE (AD)! Kritik savunma puanı!');
+            }
           }
         }
       }
@@ -1779,14 +1931,13 @@
       this._emitHud();
     }
 
-    // Override point_end transition to preserve 2nd serve fault count
+    // Authentic tennis point labels (0, 15, 30, 40, AD)
     _formatPoint(p, o) {
       if (this.score.tiebreak) return String(p);
-      if (this.gamesToWin >= 6 && p >= 3 && o >= 3) {
+      if (p >= 3 && o >= 3) {
         if (p === o) return '40';
         return p > o ? 'AD' : '40';
       }
-      if (p === 3 && o === 3) return '40*';
       return POINTS_LABEL[Math.min(3, p)] || '40';
     }
 
@@ -1835,7 +1986,10 @@
         oPts: this._formatPoint(this.score.oPts, this.score.pPts),
         server: this.score.server,
         tiebreak: this.score.tiebreak,
+        isSuperTiebreak: this.score.isSuperTiebreak,
         faults: this.score.faults,
+        challenges: this.score.challenges,
+        challengePrompt: this.phase === 'challenge_prompt' ? this.pendingChallenge : null,
         stamina: Math.round(this.player.stamina),
         grade: grade.label,
         gradeColor: grade.color,

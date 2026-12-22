@@ -495,6 +495,7 @@
         },
         onMatchComplete: handleMatchComplete,
         onDrillComplete: handleDrillComplete,
+        onHawkEye: handleHawkEyeReplay,
       });
     }
     return engine;
@@ -606,6 +607,7 @@
       pPtsEl.textContent = `${h.pPts}`;
       oPtsEl.textContent = `${h.oPts}`;
       tbTag.classList.toggle('hidden', !h.tiebreak);
+      tbTag.textContent = h.isSuperTiebreak ? 'STB' : 'TB';
       $('hud-p-serve').classList.toggle('active', h.server === 'player');
       $('hud-o-serve').classList.toggle('active', h.server === 'opponent');
     }
@@ -623,6 +625,124 @@
 
     $('hud-commentary').textContent = h.commentary;
     $('hud-surface-tag').textContent = h.surfaceName.toLocaleUpperCase('tr-TR');
+
+    const hkPrompt = $('hawkeye-prompt-bar');
+    if (hkPrompt) {
+      hkPrompt.classList.toggle('hidden', !h.challengePrompt);
+      if (h.challengePrompt && $('hawkeye-left')) {
+        $('hawkeye-left').textContent = `${h.challenges}`;
+      }
+    }
+  }
+
+  let hawkEyeTimer = null;
+  function handleHawkEyeReplay(ch) {
+    const modal = $('modal-hawkeye');
+    const canvas = $('hawkeye-canvas');
+    const verdictEl = $('hawkeye-verdict');
+    const mmEl = $('hawkeye-mm');
+    const doneBtn = $('btn-hawkeye-done');
+    if (!modal || !canvas) {
+      if (engine) engine.resolveHawkEye();
+      return;
+    }
+
+    if (hawkEyeTimer) {
+      clearTimeout(hawkEyeTimer);
+      hawkEyeTimer = null;
+    }
+
+    modal.classList.remove('hidden');
+    verdictEl.textContent = '🦅 ÇİZGİ TARANIYOR...';
+    verdictEl.className = 'hawkeye-verdict';
+    mmEl.textContent = 'ANALİZ...';
+    doneBtn.classList.add('hidden');
+
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+    const lineY = H * 0.52;
+    const lineH = 22;
+    const startT = performance.now();
+    const duration = 1250;
+
+    // Target ball mark: if overturned (IN), ball ellipse kisses/overlaps the white line; if OUT, clear gap!
+    const markY = ch.overturned
+      ? lineY - lineH * 0.35 - Math.min(10, ch.mm * 0.9)
+      : lineY + lineH * 0.5 + 14 + Math.min(24, ch.mm * 2.2);
+
+    const drawFrame = (now) => {
+      const p = Math.min(1, (now - startT) / duration);
+      const ease = 1 - Math.pow(1 - p, 3);
+      const zoom = 1 + ease * 0.25;
+
+      ctx.save();
+      ctx.clearRect(0, 0, W, H);
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-W / 2, -H / 2);
+
+      // Court surface (in-bounds top half, out-of-bounds bottom half)
+      ctx.fillStyle = ch.surfaceColor || '#2563a8';
+      ctx.fillRect(0, 0, W, lineY);
+      ctx.fillStyle = ch.outerColor || '#1f7a5a';
+      ctx.fillRect(0, lineY, W, H - lineY);
+
+      // Crisp white court line
+      ctx.fillStyle = ch.lineColor || '#ffffff';
+      ctx.fillRect(0, lineY - lineH / 2, W, lineH);
+
+      // IN / OUT subtle side labels
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillText('İÇERİ (IN)', 16, lineY - lineH / 2 - 8);
+      ctx.fillText('DIŞARI (OUT)', 16, lineY + lineH / 2 + 16);
+
+      // Animated incoming ball trajectory & skid mark
+      const bx = W * 0.5;
+      const by = (lineY - 85) + (markY - (lineY - 85)) * Math.min(1, p * 1.35);
+      if (p > 0.65) {
+        const markAlpha = Math.min(1, (p - 0.65) / 0.2);
+        ctx.fillStyle = ch.overturned
+          ? `rgba(74, 222, 128, ${0.85 * markAlpha})`
+          : `rgba(239, 68, 68, ${0.85 * markAlpha})`;
+        ctx.beginPath();
+        ctx.ellipse(bx, markY, 20, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#020617';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#c4f82a';
+        ctx.beginPath();
+        ctx.arc(bx, by, 13, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      if (p < 1) {
+        requestAnimationFrame(drawFrame);
+      } else {
+        mmEl.textContent = ch.overturned ? `${ch.mm} mm İÇERİDE` : `${ch.mm} mm DIŞARIDA`;
+        verdictEl.textContent = ch.overturned
+          ? '✅ İÇERİDE! (KARAR BOZULDU)'
+          : '❌ DIŞARIDA! (KARAR GEÇERLİ)';
+        verdictEl.className = `hawkeye-verdict ${ch.overturned ? 'in' : 'out'}`;
+        doneBtn.classList.remove('hidden');
+
+        const finish = () => {
+          if (hawkEyeTimer) {
+            clearTimeout(hawkEyeTimer);
+            hawkEyeTimer = null;
+          }
+          modal.classList.add('hidden');
+          if (engine) engine.resolveHawkEye();
+        };
+        doneBtn.onclick = finish;
+        hawkEyeTimer = setTimeout(finish, 1800);
+      }
+    };
+    requestAnimationFrame(drawFrame);
   }
 
   function handleMatchComplete(result) {
@@ -1000,6 +1120,19 @@
       if (isQuickMatch && !career) initTitle();
       else openHub('play');
     };
+
+    if ($('btn-hawkeye-challenge')) {
+      $('btn-hawkeye-challenge').onclick = () => {
+        CourtSZN.audio.playClick();
+        if (engine) engine.triggerChallenge();
+      };
+    }
+    if ($('btn-hawkeye-skip')) {
+      $('btn-hawkeye-skip').onclick = () => {
+        CourtSZN.audio.playClick();
+        if (engine) engine.skipChallenge();
+      };
+    }
 
     // Touch / Mouse Virtual Controls + Analog Joystick
     document.querySelectorAll('.touch-btn').forEach((btn) => {

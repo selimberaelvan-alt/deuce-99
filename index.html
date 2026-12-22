@@ -330,6 +330,12 @@
               <button class="circle-btn c-main touch-btn" data-vkey="topspin"><span>🎾<br/>VUR</span></button>
             </div>
           </div>
+
+          <!-- Floating Hawk-Eye Line Challenge Prompt (only appears on razor-close OUT calls!) -->
+          <div id="hawkeye-prompt-bar" class="hawkeye-prompt hidden">
+            <button id="btn-hawkeye-challenge" class="btn btn-gold btn-sm">🦅 ŞAHİN GÖZÜ İTİRAZ ET (<span id="hawkeye-left">3</span>)</button>
+            <button id="btn-hawkeye-skip" class="btn btn-sm">GEÇ</button>
+          </div>
         </div>
 
         <div class="commentary-bar">
@@ -454,6 +460,19 @@
         <button id="btn-pause-toggle-touch" class="btn btn-sm">📱 DOKUNMATİK KONTROLLER: AÇIK</button>
         <button id="btn-quit-match" class="btn btn-danger">🚪 MAÇTAN ÇIK</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Hawk-Eye Line Call Replay Modal -->
+  <div id="modal-hawkeye" class="modal-backdrop hidden">
+    <div class="modal-card hawkeye-modal">
+      <div class="hawkeye-header">
+        <span>🦅 ŞAHİN GÖZÜ • ÇİZGİ İNCELEMESİ</span>
+        <span id="hawkeye-mm" class="pill" style="color:var(--gold)">...</span>
+      </div>
+      <canvas id="hawkeye-canvas" width="420" height="220"></canvas>
+      <div id="hawkeye-verdict" class="hawkeye-verdict">İNCELEME YAPILIYOR...</div>
+      <button id="btn-hawkeye-done" class="btn btn-primary btn-sm hidden" style="margin-top:8px; width:100%;">DEVAM ET</button>
     </div>
   </div>
 
