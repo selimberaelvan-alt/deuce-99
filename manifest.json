@@ -1,0 +1,10 @@
+{
+  "name": "DEUCE 99: Tennis Career",
+  "short_name": "DEUCE 99",
+  "description": "Gerçek 3D piksel tenis kariyer oyunu — mahalle kortundan Grand Slam zirvesine!",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#080d1a",
+  "theme_color": "#080d1a"
+}
