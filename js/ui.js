@@ -21,6 +21,7 @@
 
   // Creator working draft
   const draft = {
+    gender: 'male',
     archetypeId: 'all_court',
     skin: '#f7d1b0',
     hair: '#1b1b22',
@@ -248,8 +249,10 @@
     const tournBtn = $('btn-play-tournament');
 
     if (tp && tp.active) {
-      const curRival = CourtSZN.data.RIVALS.find((r) => r.id === tp.opponents[tp.round]);
-      $('tourn-desc').textContent = `Turnuva devam ediyor! Sıradaki rakip: ${curRival ? curRival.name : 'Rakip'} (${curRival ? curRival.ovr : '?'} OVR)`;
+      const curRival = CourtSZN.data.findRivalById
+        ? CourtSZN.data.findRivalById(tp.opponents[tp.round])
+        : CourtSZN.data.RIVALS[0];
+      $('tourn-desc').textContent = `Turnuva devam ediyor! Sıradaki rakip: ${curRival.name} (${curRival.ovr} OVR)`;
       bracketEl.innerHTML = roundNames
         .map((rn, idx) => {
           const st = idx < tp.round ? '✅' : idx === tp.round ? '▶' : '🔒';
@@ -257,7 +260,7 @@
           return `<span class="pill" style="color:${col}">${st} ${rn}</span>`;
         })
         .join('');
-      tournBtn.textContent = `🏆 ${roundNames[tp.round].toUpperCase()} OYNA`;
+      tournBtn.textContent = `🏆 ${roundNames[tp.round].toLocaleUpperCase('tr-TR')} OYNA`;
     } else {
       $('tourn-desc').textContent = `${tier.tournamentName}: 3 maç üst üste kazan, kupayı kaldır ve üst lige yüksel!`;
       bracketEl.innerHTML = `<span class="pill">${tier.tournamentName}</span><span class="pill" style="color:var(--gold)">+${Math.round(tier.rewardCoins * 0.8)} Kupa Bonusu</span>`;
@@ -312,6 +315,13 @@
   function renderRankingsTab() {
     const wrap = $('rankings-list');
     if (!wrap || !career) return;
+    const titleEl = $('rankings-title');
+    if (titleEl) {
+      titleEl.textContent =
+        career.gender === 'female'
+          ? '🌍 KADINLAR DÜNYA SIRALAMASI (WTA TOP 100)'
+          : '🌍 ERKEKLER DÜNYA SIRALAMASI (ATP TOP 100)';
+    }
     const rows = CourtSZN.state.getWorldLeaderboard(career);
     wrap.innerHTML = rows
       .map((r) => {
@@ -497,6 +507,7 @@
         stats: { ...customPro.stats },
         ovr: customPro.ovr,
         appearance: {
+          gender: customPro.gender || 'male',
           skin: customPro.skin,
           hair: customPro.hair,
           shirt: customPro.shirt,
@@ -685,11 +696,19 @@
       initTitle();
     };
 
+    if ($('select-player-gender')) {
+      $('select-player-gender').onchange = () => {
+        draft.gender = $('select-player-gender').value;
+        updateCreatorPreview();
+      };
+    }
+
     $('btn-start-career-confirm').onclick = () => {
       CourtSZN.audio.playUpgrade();
       career = CourtSZN.state.createCareer({
         name: $('input-player-name').value,
         flag: $('select-player-flag').value,
+        gender: $('select-player-gender') ? $('select-player-gender').value : 'male',
         archetypeId: draft.archetypeId,
         skin: draft.skin,
         hair: draft.hair,
@@ -699,9 +718,9 @@
       openHub('play');
     };
 
-    // Visual Pre-Match Setup Modal (Pill Selectors + Live Pixel Portraits + Difficulty & Length!)
-    const quickCfg = { format: 'singles', surface: 'hard', difficulty: 'normal', length: 'quick3' };
-    const wirePills = (groupId, cfgKey) => {
+    // Visual Pre-Match Setup Modal (Pill Selectors + 200 Men/Women Pros + Live Portraits + Difficulty & Length!)
+    const quickCfg = { tour: 'male', format: 'singles', surface: 'hard', difficulty: 'normal', length: 'quick3' };
+    const wirePills = (groupId, cfgKey, onChange) => {
       const grp = $(groupId);
       if (!grp) return;
       grp.querySelectorAll('.opt-pill').forEach((btn) => {
@@ -709,9 +728,41 @@
           CourtSZN.audio.playClick();
           quickCfg[cfgKey] = btn.dataset.val;
           grp.querySelectorAll('.opt-pill').forEach((b) => b.classList.toggle('active', b === btn));
+          if (onChange) onChange(btn.dataset.val);
         };
       });
     };
+
+    const populateQuickRosters = () => {
+      const pSel = $('quick-player');
+      const rSel = $('quick-rival');
+      const pool =
+        quickCfg.tour === 'female'
+          ? CourtSZN.data.WOMEN_RIVALS
+          : quickCfg.tour === 'mixed'
+          ? CourtSZN.data.ALL_RIVALS
+          : CourtSZN.data.MEN_RIVALS;
+      const sorted = [...pool].sort((a, b) => b.ovr - a.ovr || a.rank - b.rank);
+      const proOpts = sorted
+        .map((r) => `<option value="${r.id}">${r.gender === 'female' ? '👩' : '👨'} #${r.rank} ${r.name} (${r.ovr} OVR)</option>`)
+        .join('');
+      const myOpt = career
+        ? `<option value="__career__">⭐ ${career.name} (${CourtSZN.state.calcOvr(CourtSZN.state.calcEffectiveStats(career))} OVR)</option>`
+        : '';
+      pSel.innerHTML = myOpt + proOpts;
+      rSel.innerHTML = proOpts;
+
+      if (quickCfg.tour === 'female') {
+        pSel.value = career && career.gender === 'female' ? '__career__' : 'w3'; // İga Şivontek
+        rSel.value = 'w1'; // Serena Vilyams
+      } else {
+        pSel.value = career && career.gender !== 'female' ? '__career__' : 'm3'; // Karlos Alkaras
+        rSel.value = 'm1'; // Nole Kovaç
+      }
+      updateQuickPortraits();
+    };
+
+    wirePills('pills-tour', 'tour', populateQuickRosters);
     wirePills('pills-format', 'format');
     wirePills('pills-surface', 'surface');
     wirePills('pills-difficulty', 'difficulty');
@@ -720,8 +771,9 @@
     const updateQuickPortraits = () => {
       const pId = $('quick-player').value;
       const rId = $('quick-rival').value;
-      const pPayload = pId === '__career__' ? buildPlayerPayload(null) : buildPlayerPayload(CourtSZN.data.RIVALS.find((r) => r.id === pId));
-      const rObj = CourtSZN.data.RIVALS.find((r) => r.id === rId) || CourtSZN.data.RIVALS[0];
+      const findPro = (id) => (CourtSZN.data.findRivalById ? CourtSZN.data.findRivalById(id) : CourtSZN.data.RIVALS[0]);
+      const pPayload = pId === '__career__' ? buildPlayerPayload(null) : buildPlayerPayload(findPro(pId));
+      const rObj = findPro(rId);
       $('quick-p-ovr').textContent = `${pPayload.ovr} OVR`;
       $('quick-r-ovr').textContent = `${rObj.ovr} OVR`;
       CourtSZN.sprites.renderPortrait($('quick-p-portrait'), pPayload.appearance, pPayload.racketColor);
@@ -733,31 +785,17 @@
 
     $('btn-quick-match').onclick = () => {
       CourtSZN.audio.playClick();
-      const pSel = $('quick-player');
-      const rSel = $('quick-rival');
-      const prosDesc = [...CourtSZN.data.RIVALS].sort((a, b) => b.ovr - a.ovr);
-      const proOpts = prosDesc
-        .map((r) => `<option value="${r.id}">#${r.rank} ${r.name} (${r.ovr} OVR)</option>`)
-        .join('');
-
-      const myOpt = career
-        ? `<option value="__career__">⭐ ${career.name} (${CourtSZN.state.calcOvr(CourtSZN.state.calcEffectiveStats(career))} OVR)</option>`
-        : '';
-      pSel.innerHTML = myOpt + proOpts;
-      rSel.innerHTML = proOpts;
-
-      pSel.value = career ? '__career__' : 'r23';
-      rSel.value = 'r25'; // Nole Kovaç
-      updateQuickPortraits();
+      populateQuickRosters();
       $('modal-quick').classList.remove('hidden');
     };
     $('btn-quick-cancel').onclick = () => $('modal-quick').classList.add('hidden');
     $('btn-quick-start').onclick = () => {
       CourtSZN.audio.playClick();
       $('modal-quick').classList.add('hidden');
+      const findPro = (id) => (CourtSZN.data.findRivalById ? CourtSZN.data.findRivalById(id) : CourtSZN.data.RIVALS[0]);
       const chosenPlayerId = $('quick-player').value;
-      const customPlayer = chosenPlayerId === '__career__' ? null : CourtSZN.data.RIVALS.find((r) => r.id === chosenPlayerId);
-      const rival = CourtSZN.data.RIVALS.find((r) => r.id === $('quick-rival').value) || CourtSZN.data.RIVALS[0];
+      const customPlayer = chosenPlayerId === '__career__' ? null : findPro(chosenPlayerId);
+      const rival = findPro($('quick-rival').value);
 
       const lenMap = {
         quick3: { gamesToWin: 3, setsToWin: 1 },
@@ -806,7 +844,9 @@
     const syncTouchBar = () => {
       const bar = $('touch-controls-bar');
       const btn = $('btn-toggle-touch');
+      const kbdBar = document.querySelector('.controls-strip');
       if (bar) bar.classList.toggle('hidden', !touchMode);
+      if (kbdBar) kbdBar.classList.toggle('hidden', touchMode);
       if (btn) btn.style.borderColor = touchMode ? 'var(--green-bright)' : '#020617';
     };
     syncTouchBar();
@@ -846,7 +886,9 @@
       }
       const tp = career.tournamentProgress;
       const tier = CourtSZN.data.TIERS[tp.tier] || CourtSZN.data.TIERS[0];
-      const rival = CourtSZN.data.RIVALS.find((r) => r.id === tp.opponents[tp.round]) || CourtSZN.data.RIVALS[0];
+      const rival = CourtSZN.data.findRivalById
+        ? CourtSZN.data.findRivalById(tp.opponents[tp.round])
+        : CourtSZN.data.RIVALS[0];
       launchMatch({
         mode: 'match',
         rival,
