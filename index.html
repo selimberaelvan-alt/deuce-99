@@ -23,7 +23,7 @@
             <div class="logo-kicker">3D PIXEL TENNIS CAREER</div>
             <h1 class="logo-main">DEUCE<span> 99</span></h1>
             <p class="logo-sub">
-              Mahalle kortundan 4 büyük Grand Slam'e! Gerçekçi zamanlama, 25 efsane rakip, 50→99 OVR kariyer.
+              Mahalle kortundan 4 büyük Grand Slam'e! Gerçek tenis kuralları, 200 pro tenisçi (100 Erkek + 100 Kadın), 50→99 OVR kariyer.
             </p>
           </div>
         </div>
@@ -37,8 +37,8 @@
         <div class="title-meta-row">
           <span class="pill" style="color:var(--green-bright)">📱 MOBİL &amp; MASAÜSTÜ</span>
           <span class="pill" style="color:var(--gold)">🏆 4 GRAND SLAM</span>
-          <span class="pill" style="color:var(--blue)">🌍 TOP 25 DÜNYA SIRALAMASI</span>
-          <span class="pill" style="color:var(--purple)">🎯 GERÇEKÇİ ZAMANLAMA</span>
+          <span class="pill" style="color:var(--blue)">🌍 TOP 100 ATP &amp; WTA</span>
+          <span class="pill" style="color:var(--purple)">🤝 TEKLER &amp; 2v2 ÇİFTLER</span>
         </div>
       </div>
     </section>
@@ -59,10 +59,17 @@
           </div>
 
           <div>
-            <div style="display:grid; grid-template-columns: 1fr 180px; gap:10px;">
+            <div style="display:grid; grid-template-columns: 1fr 165px 150px; gap:10px;">
               <div class="form-row">
                 <label>Oyuncu Adı</label>
                 <input id="input-player-name" class="text-input" type="text" maxlength="16" placeholder="Örn: BUĞRA ACE" value="BUĞRA ACE" />
+              </div>
+              <div class="form-row">
+                <label>Tur / Cinsiyet</label>
+                <select id="select-player-gender" class="select-input">
+                  <option value="male">Erkek (ATP)</option>
+                  <option value="female">Kadın (WTA)</option>
+                </select>
               </div>
               <div class="form-row">
                 <label>Ülke</label>
@@ -232,10 +239,10 @@
             <div id="shop-shoes" class="shop-grid"></div>
           </div>
 
-          <!-- TAB: RANKINGS (TOP 25 WORLD LEADERBOARD) -->
+          <!-- TAB: RANKINGS (TOP 100 WORLD LEADERBOARD) -->
           <div id="tab-rankings" class="hidden">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
-              <h3 style="font-size:15px; color:var(--blue);">🌍 DÜNYA SIRALAMASI (TOP 25 PRO)</h3>
+              <h3 id="rankings-title" style="font-size:15px; color:var(--blue);">🌍 DÜNYA SIRALAMASI (TOP 100 PRO)</h3>
               <span class="pill" style="color:var(--green-bright)">Maç kazandıkça tırman!</span>
             </div>
             <div id="rankings-list" class="rankings-list"></div>
@@ -335,6 +342,15 @@
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
         <h2 style="margin:0;">🎾 MAÇ ÖNCESİ AYARLARI</h2>
         <button id="btn-quick-cancel" class="btn btn-sm">✕ KAPAT</button>
+      </div>
+
+      <!-- Tour Filter (100 Men / 100 Women / Mixed 200!) -->
+      <div class="setup-section" style="margin-bottom:10px;">
+        <div id="pills-tour" class="pill-group">
+          <button type="button" class="opt-pill active" data-val="male">👨 Erkekler Turu (100)</button>
+          <button type="button" class="opt-pill" data-val="female">👩 Kadınlar Turu (100)</button>
+          <button type="button" class="opt-pill" data-val="mixed">⚡ Karışık (200 Pro)</button>
+        </div>
       </div>
 
       <!-- Visual VS Tale-of-the-Tape Cards -->
@@ -444,6 +460,7 @@
   <script src="js/three.min.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/data.js"></script>
+  <script src="js/rosters.js"></script>
   <script src="js/state.js"></script>
   <script src="js/sprites.js"></script>
   <script src="js/renderer3d.js"></script>
