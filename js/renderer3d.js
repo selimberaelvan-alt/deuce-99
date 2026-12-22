@@ -525,12 +525,13 @@
 
       this.renderer = new THREE.WebGLRenderer({ canvas: webglCanvas, antialias: true, powerPreference: 'high-performance' });
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      this.renderer.setSize(RENDER_W, RENDER_H, false);
 
       this.scene = new THREE.Scene();
-      this.camera = new THREE.PerspectiveCamera(45, RENDER_W / RENDER_H, 0.5, 220);
-      this.camera.position.set(0, 11.8, 24.4);
-      this.camera.lookAt(0, 0.4, 0.5);
+      this.camera = new THREE.PerspectiveCamera(44, RENDER_W / RENDER_H, 0.5, 220);
+      this.cameraMode = 'tv';
+      this._lastW = 0;
+      this._lastH = 0;
+      this._syncViewport();
 
       this.stadiumGroup = new THREE.Group();
       this.scene.add(this.stadiumGroup);
@@ -566,6 +567,30 @@
       this._camX = 0;
       this._camZ = 24.4;
       this._camY = 11.8;
+      this._lookY = 0.4;
+      this._lookZ = 0.5;
+    }
+
+    setCameraMode(mode) {
+      if (['tv', 'behind', 'top'].includes(mode)) {
+        this.cameraMode = mode;
+      }
+    }
+
+    _syncViewport() {
+      const rect = this.webglCanvas.getBoundingClientRect();
+      const w = Math.max(320, Math.round(rect.width || RENDER_W));
+      const h = Math.max(200, Math.round(rect.height || RENDER_H));
+      if (w === this._lastW && h === this._lastH) return;
+      this._lastW = w;
+      this._lastH = h;
+      this.renderer.setSize(w, h, false);
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+      if (this.overlayCanvas) {
+        this.overlayCanvas.width = w;
+        this.overlayCanvas.height = h;
+      }
     }
 
     _initDynamicObjects() {
@@ -1036,19 +1061,56 @@
         scoreInfo, time, crowdExcitement, shakeTime, shakeMag, mode, phase,
       } = state;
 
-      // Dynamic 3D Camera
-      const desiredX = Math.max(-3.2, Math.min(3.2, (ball.active ? player.x * 0.6 + ball.x * 0.4 : player.x) * SX * 0.36));
+      this._syncViewport();
+
+      // Dynamic 3D Camera with 3 selectable presets (TV / Behind / Top)
       const isServeZoom = phase === 'serve_prep';
-      const desiredZ = isServeZoom ? 23.4 : 24.4;
-      const desiredY = isServeZoom ? 11.0 : 11.8;
+      const presets = {
+        tv: {
+          y: isServeZoom ? 11.0 : 11.8,
+          z: isServeZoom ? 23.4 : 24.4,
+          lookY: 0.4,
+          lookZ: 0.5,
+          fov: 44,
+          follow: 0.36,
+          maxX: 3.2,
+        },
+        behind: {
+          y: isServeZoom ? 6.8 : 7.4,
+          z: isServeZoom ? 20.6 : 21.8,
+          lookY: 1.05,
+          lookZ: -2.2,
+          fov: 50,
+          follow: 0.54,
+          maxX: 4.5,
+        },
+        top: {
+          y: isServeZoom ? 16.4 : 17.4,
+          z: isServeZoom ? 21.6 : 22.8,
+          lookY: 0.0,
+          lookZ: 0.0,
+          fov: 42,
+          follow: 0.25,
+          maxX: 2.4,
+        },
+      };
+      const cp = presets[this.cameraMode] || presets.tv;
+      if (Math.abs(this.camera.fov - cp.fov) > 0.1) {
+        this.camera.fov += (cp.fov - this.camera.fov) * 0.12;
+        this.camera.updateProjectionMatrix();
+      }
+      const trackX = ball.active ? player.x * 0.62 + ball.x * 0.38 : player.x;
+      const desiredX = Math.max(-cp.maxX, Math.min(cp.maxX, trackX * SX * cp.follow));
       this._camX += (desiredX - this._camX) * 0.1;
-      this._camZ += (desiredZ - this._camZ) * 0.08;
-      this._camY += (desiredY - this._camY) * 0.08;
+      this._camZ += (cp.z - this._camZ) * 0.09;
+      this._camY += (cp.y - this._camY) * 0.09;
+      this._lookY += (cp.lookY - this._lookY) * 0.09;
+      this._lookZ += (cp.lookZ - this._lookZ) * 0.09;
 
       const shakeX = shakeTime > 0 ? (Math.random() - 0.5) * shakeMag * 0.12 : 0;
       const shakeY = shakeTime > 0 ? (Math.random() - 0.5) * shakeMag * 0.12 : 0;
       this.camera.position.set(this._camX + shakeX, this._camY + shakeY, this._camZ);
-      this.camera.lookAt(this._camX * 0.45, 0.4, 0.5);
+      this.camera.lookAt(this._camX * 0.45, this._lookY, this._lookZ);
 
       // Update Near Player Pixel Sprite with Fluid BallSZN Lean & Bounce
       if (this.playerSprite && this.playerTextures) {

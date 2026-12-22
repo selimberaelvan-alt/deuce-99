@@ -122,6 +122,17 @@
       this.analog.y = Math.max(-1, Math.min(1, ay));
     }
 
+    setCameraMode(mode, announce = false) {
+      this.cameraMode = mode || 'tv';
+      if (this.renderer3d && this.renderer3d.setCameraMode) {
+        this.renderer3d.setCameraMode(this.cameraMode);
+      }
+      if (announce && this.running) {
+        const labels = { tv: 'TV YAYINI', behind: 'ARKADAN', top: 'ÜSTTEN' };
+        this._showBanner(`📷 KAMERA: ${labels[this.cameraMode] || 'TV YAYINI'}`, '#38bdf8', 1.0);
+      }
+    }
+
     startMatch(config) {
       // config: { mode: 'match'|'drill', player, rival, surfaceId, gamesToWin, isTournament, tournamentRound }
       this.config = config;
@@ -132,10 +143,10 @@
       this.setsToWin = config.setsToWin || 1;
       this.difficulty = config.difficulty || 'normal'; // 'easy' | 'normal' | 'hard' | 'legend'
       const diffMap = {
-        easy: { speed: 0.80, react: 1.45, error: 1.75, power: 1.14 },
-        normal: { speed: 1.0, react: 1.0, error: 1.0, power: 1.0 },
-        hard: { speed: 1.12, react: 0.72, error: 0.55, power: 0.90 },
-        legend: { speed: 1.24, react: 0.52, error: 0.25, power: 0.82 },
+        easy: { speed: 0.68, react: 1.85, error: 2.35, power: 1.24 },
+        normal: { speed: 0.85, react: 1.32, error: 1.50, power: 1.10 },
+        hard: { speed: 1.02, react: 0.90, error: 0.82, power: 0.96 },
+        legend: { speed: 1.18, react: 0.62, error: 0.35, power: 0.86 },
       };
       this.diffMult = diffMap[this.difficulty] || diffMap.normal;
 
@@ -1199,7 +1210,7 @@
       // AI Swing check when ball enters reach on far side
       if (this.ball.active && this.ball.lastHitter === 'player' && this.ball.y < -0.05 && this.ball.bounces <= 1) {
         const bDist = Math.hypot(this.ball.x - ai.x, this.ball.y - ai.y);
-        const aiReach = 0.25 + skill * 0.11;
+        const aiReach = Math.min(0.35, (0.22 + skill * 0.09) * Math.min(1.08, this.diffMult.speed + 0.14));
         // Let serve bounce once before returning!
         const canReturn = !this.ball.isServe || this.ball.bounces >= 1;
         if (canReturn && bDist <= aiReach && this.ball.z <= 0.48) {

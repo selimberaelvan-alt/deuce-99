@@ -549,6 +549,10 @@
     $('modal-result').classList.add('hidden');
 
     const eng = ensureEngine();
+    try {
+      const savedCam = localStorage.getItem('deuce99_cam_mode');
+      if (savedCam && eng.setCameraMode) eng.setCameraMode(savedCam, false);
+    } catch (_) {}
     eng.startMatch({
       mode: mode || 'match',
       isDoubles: !!isDoubles,
@@ -890,6 +894,29 @@
     };
     $('btn-hub-mute').onclick = () => syncMuteButtons(CourtSZN.audio.toggleMute());
     $('btn-match-mute').onclick = () => syncMuteButtons(CourtSZN.audio.toggleMute());
+
+    // Camera Angle Switcher (TV / Behind / Top)
+    const camOrder = ['tv', 'behind', 'top'];
+    const camLabels = { tv: 'TV YAYINI', behind: 'ARKADAN', top: 'ÜSTTEN' };
+    let camMode = 'tv';
+    try {
+      const saved = localStorage.getItem('deuce99_cam_mode');
+      if (saved && camOrder.includes(saved)) camMode = saved;
+    } catch (_) {}
+    const syncCamUI = () => {
+      const pauseCamBtn = $('btn-pause-cam-mode');
+      if (pauseCamBtn) pauseCamBtn.textContent = `📷 KAMERA: ${camLabels[camMode]}`;
+    };
+    syncCamUI();
+    const cycleCamera = () => {
+      CourtSZN.audio.playClick();
+      camMode = camOrder[(camOrder.indexOf(camMode) + 1) % camOrder.length];
+      try { localStorage.setItem('deuce99_cam_mode', camMode); } catch (_) {}
+      if (engine && engine.setCameraMode) engine.setCameraMode(camMode, true);
+      syncCamUI();
+    };
+    if ($('btn-match-cam')) $('btn-match-cam').onclick = cycleCamera;
+    if ($('btn-pause-cam-mode')) $('btn-pause-cam-mode').onclick = cycleCamera;
 
     // Play League Match
     $('btn-play-league').onclick = () => {
