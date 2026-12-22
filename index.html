@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#080d1a" />
+  <link rel="manifest" href="manifest.json" />
+  <title>DEUCE 99 — Tennis Career</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+
+    <!-- ==================== 1. TITLE SCREEN (MOBILE-FIRST HERO) ==================== -->
+    <section id="screen-title" class="title-screen">
+      <div class="title-hero-card card">
+        <div class="title-hero-preview">
+          <canvas id="title-hero-canvas" width="512" height="288"></canvas>
+          <div class="title-hero-overlay">
+            <div class="logo-kicker">3D PIXEL TENNIS CAREER</div>
+            <h1 class="logo-main">DEUCE<span> 99</span></h1>
+            <p class="logo-sub">
+              Mahalle kortundan 4 büyük Grand Slam'e! Gerçekçi zamanlama, 25 efsane rakip, 50→99 OVR kariyer.
+            </p>
+          </div>
+        </div>
+
+        <div class="title-actions">
+          <button id="btn-continue-career" class="btn btn-primary btn-lg hidden">▶ KARİYERE DEVAM ET</button>
+          <button id="btn-new-career" class="btn btn-gold btn-lg">🎾 YENİ KARİYER BAŞLAT</button>
+          <button id="btn-quick-match" class="btn btn-blue btn-lg">⚡ HIZLI MAÇ</button>
+        </div>
+
+        <div class="title-meta-row">
+          <span class="pill" style="color:var(--green-bright)">📱 MOBİL &amp; MASAÜSTÜ</span>
+          <span class="pill" style="color:var(--gold)">🏆 4 GRAND SLAM</span>
+          <span class="pill" style="color:var(--blue)">🌍 TOP 25 DÜNYA SIRALAMASI</span>
+          <span class="pill" style="color:var(--purple)">🎯 GERÇEKÇİ ZAMANLAMA</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. PLAYER CREATOR ==================== -->
+    <section id="screen-creator" class="hidden">
+      <div class="top-bar">
+        <div class="brand-mini">DEUCE<span> 99</span> // OYUNCU OLUŞTUR</div>
+        <button id="btn-creator-back" class="btn btn-sm">← GERİ</button>
+      </div>
+
+      <div class="card">
+        <div class="creator-grid">
+          <div class="portrait-box card-subtle">
+            <canvas id="creator-portrait" class="pixel-portrait" width="160" height="160"></canvas>
+            <div id="creator-ovr-badge" class="ovr-badge ovr-bronze">55<small>OVR</small></div>
+            <div id="creator-preview-stats" class="mini-stats" style="width:100%"></div>
+          </div>
+
+          <div>
+            <div style="display:grid; grid-template-columns: 1fr 180px; gap:10px;">
+              <div class="form-row">
+                <label>Oyuncu Adı</label>
+                <input id="input-player-name" class="text-input" type="text" maxlength="16" placeholder="Örn: BUĞRA ACE" value="BUĞRA ACE" />
+              </div>
+              <div class="form-row">
+                <label>Ülke</label>
+                <select id="select-player-flag" class="select-input"></select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <label>Oyun Stili (Archetype)</label>
+              <div id="creator-archetypes" class="arch-grid"></div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:12px;">
+              <div class="form-row">
+                <label>Ten Rengi</label>
+                <div id="swatches-skin" class="swatch-row"></div>
+              </div>
+              <div class="form-row">
+                <label>Saç Rengi</label>
+                <div id="swatches-hair" class="swatch-row"></div>
+              </div>
+              <div class="form-row">
+                <label>Forma Rengi</label>
+                <div id="swatches-shirt" class="swatch-row"></div>
+              </div>
+              <div class="form-row">
+                <label>Kafa Bandı</label>
+                <div id="swatches-headband" class="swatch-row"></div>
+              </div>
+            </div>
+
+            <div style="margin-top:12px; display:flex; justify-content:flex-end;">
+              <button id="btn-start-career-confirm" class="btn btn-primary btn-lg">🎾 KARİYERİ BAŞLAT</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. MYCAREER HUB ==================== -->
+    <section id="screen-hub" class="hidden">
+      <div class="top-bar">
+        <div class="brand-mini">DEUCE<span> 99</span> // KARİYER</div>
+        <div class="currency-bar">
+          <div class="currency-chip" style="color:var(--gold)">$ <span id="hub-coins">0</span> COIN</div>
+          <div class="currency-chip" style="color:var(--green-bright)">⚡ <span id="hub-sp">0</span> SP</div>
+          <button id="btn-hub-mute" class="btn btn-sm">🔊 SES</button>
+          <button id="btn-hub-title" class="btn btn-sm">ANA MENÜ</button>
+        </div>
+      </div>
+
+      <div class="hub-layout">
+        <!-- Left Sidebar: BallSZN Player Card -->
+        <aside class="card">
+          <div class="player-card-header">
+            <canvas id="hub-portrait" class="pixel-portrait" width="80" height="80"></canvas>
+            <div class="player-meta" style="flex:1">
+              <h2 id="hub-player-name">OYUNCU</h2>
+              <div id="hub-player-arch" class="sub">Komple Oyuncu</div>
+              <div id="hub-tier-pill" class="pill" style="margin-top:5px;">MAHALLE &amp; LİSE</div>
+            </div>
+            <div id="hub-ovr-badge" class="ovr-badge ovr-bronze">55<small>OVR</small></div>
+          </div>
+
+          <div class="career-kpis">
+            <div class="kpi">
+              <div class="val" id="hub-rank">#500</div>
+              <div class="lbl">DÜNYA SIRASI</div>
+            </div>
+            <div class="kpi">
+              <div class="val" id="hub-record">0 - 0</div>
+              <div class="lbl">G - M</div>
+            </div>
+            <div class="kpi">
+              <div class="val" id="hub-season">S1 • H1</div>
+              <div class="lbl">SEZON • HAFTA</div>
+            </div>
+            <div class="kpi">
+              <div class="val" id="hub-trophies">🏆 0</div>
+              <div class="lbl">KUPALAR</div>
+            </div>
+          </div>
+
+          <div style="font-size:12px; color:var(--muted); font-weight:700; margin-top:4px;">AKTİF ÖZELLİKLER (EKİPMAN DAHİL)</div>
+          <div id="hub-mini-stats" class="mini-stats"></div>
+
+          <div style="margin-top:14px; display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:12px; color:var(--muted);">Seri: <strong id="hub-streak" style="color:var(--orange)">0🔥</strong></span>
+            <button id="btn-reset-career" class="btn btn-danger btn-sm">SIFIRLA</button>
+          </div>
+        </aside>
+
+        <!-- Right Main Area -->
+        <main class="card">
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="play">🎾 KORTA ÇIK</button>
+            <button class="tab-btn" data-tab="upgrade">📈 GELİŞİM</button>
+            <button class="tab-btn" data-tab="shop">🛍️ EKİPMAN</button>
+            <button class="tab-btn" data-tab="rankings">🌍 SIRALAMA</button>
+            <button class="tab-btn" data-tab="league">🏆 LİGLER &amp; ROZETLER</button>
+          </div>
+
+          <!-- TAB: PLAY -->
+          <div id="tab-play">
+            <div id="hub-tier-banner" class="card-subtle" style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;"></div>
+
+            <div class="play-cards">
+              <div class="action-card">
+                <div>
+                  <h3>⚔️ SIRADAKİ LİG MAÇI</h3>
+                  <p id="next-match-desc">Kendi liginden bir rakiple karşılaş, sıralamada tırman ve SP kazan.</p>
+                </div>
+                <button id="btn-play-league" class="btn btn-primary">▶ MAÇA BAŞLA</button>
+              </div>
+
+              <div class="action-card">
+                <div>
+                  <h3>🏆 LİG TURNUVASI (3 TUR)</h3>
+                  <p id="tourn-desc">Çeyrek Final → Yarı Final → Final! Kupayı kaldır, büyük ödül ve üst lige terfi kazan.</p>
+                  <div id="tourn-bracket-status" class="bracket-pills"></div>
+                </div>
+                <button id="btn-play-tournament" class="btn btn-gold">🏆 TURNUVAYA GİR</button>
+              </div>
+
+              <div class="action-card">
+                <div>
+                  <h3>🤝 ÇİFTLER MAÇI (2v2)</h3>
+                  <p>Takım arkadaşınla birlikte geniş çiftler kortunda 2'ye 2 kapış! Tam SP &amp; Coin ödülü.</p>
+                </div>
+                <button id="btn-play-doubles" class="btn btn-purple">🤝 2v2 ÇİFTLER OYNA</button>
+              </div>
+
+              <div class="action-card">
+                <div>
+                  <h3>🎯 HEDEF ANTRENMANI</h3>
+                  <p>Top makinesine karşı 12 vuruşluk nişan &amp; yeşil zamanlama antrenmanı! Bedava SP &amp; Coin kas.</p>
+                </div>
+                <button id="btn-play-drill" class="btn btn-blue">🎯 ANTRENMAN YAP</button>
+              </div>
+            </div>
+
+            <div class="card-subtle" style="margin-top:12px;">
+              <div style="font-size:12px; color:var(--gold); font-weight:700; margin-bottom:8px; letter-spacing:0.6px;">👑 4 BÜYÜK GRAND SLAM TURNUVASI</div>
+              <div id="hub-slams-grid" class="slams-grid"></div>
+            </div>
+
+            <div class="news-feed">
+              <h4>📰 DEUCE 99 KARİYER HABERLERİ</h4>
+              <ul id="hub-news-list"></ul>
+            </div>
+          </div>
+
+          <!-- TAB: UPGRADE -->
+          <div id="tab-upgrade" class="hidden">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+              <p style="font-size:13px; color:var(--muted);">Kazandığın <strong>SP</strong> ve <strong>COIN</strong> ile özelliklerini 99'a kadar yükselt!</p>
+              <span class="pill" style="color:var(--green-bright)">Hedef: 99 OVR</span>
+            </div>
+            <div id="upgrade-list" class="upgrade-list"></div>
+          </div>
+
+          <!-- TAB: SHOP -->
+          <div id="tab-shop" class="hidden">
+            <h3 style="font-size:15px; color:var(--gold); margin-bottom:6px;">🎾 RAKETLER (KORTTA GÖRÜNÜR!)</h3>
+            <div id="shop-rackets" class="shop-grid"></div>
+            <h3 style="font-size:15px; color:var(--blue); margin:16px 0 6px;">👟 AYAKKABILAR</h3>
+            <div id="shop-shoes" class="shop-grid"></div>
+          </div>
+
+          <!-- TAB: RANKINGS (TOP 25 WORLD LEADERBOARD) -->
+          <div id="tab-rankings" class="hidden">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+              <h3 style="font-size:15px; color:var(--blue);">🌍 DÜNYA SIRALAMASI (TOP 25 PRO)</h3>
+              <span class="pill" style="color:var(--green-bright)">Maç kazandıkça tırman!</span>
+            </div>
+            <div id="rankings-list" class="rankings-list"></div>
+          </div>
+
+          <!-- TAB: LEAGUES & BADGES -->
+          <div id="tab-league" class="hidden">
+            <h3 style="font-size:15px; color:var(--gold); margin-bottom:8px;">🏟️ KARİYER LİGLERİ (SOKAK → GRAND SLAM)</h3>
+            <div id="tier-ladder-list" class="tier-list"></div>
+
+            <h3 style="font-size:15px; color:var(--purple); margin:16px 0 8px;">🎖️ ROZETLER &amp; HALL OF FAME</h3>
+            <div id="badges-grid" class="badge-grid"></div>
+          </div>
+        </main>
+      </div>
+    </section>
+
+    <!-- ==================== 4. LIVE MATCH SCREEN ==================== -->
+    <section id="screen-match" class="hidden">
+      <div class="match-shell">
+        <div class="match-hud">
+          <div class="scoreboard">
+            <div class="sb-player">
+              <span id="hud-p-serve" class="serve-dot"></span>
+              <span id="hud-p-name" class="sb-name">OYUNCU</span>
+              <span id="hud-p-ovr" class="sb-ovr">55</span>
+            </div>
+            <div class="sb-nums">
+              <span id="hud-sets" class="sb-sets hidden">SET 0-0</span>
+              <span id="hud-games">0 - 0</span>
+              <span id="hud-pts" class="sb-pts">(0 : 0)</span>
+            </div>
+            <div class="sb-player">
+              <span id="hud-o-serve" class="serve-dot hidden"></span>
+              <span id="hud-o-name" class="sb-name">RAKİP</span>
+              <span id="hud-o-ovr" class="sb-ovr">55</span>
+            </div>
+          </div>
+
+          <div class="hud-right">
+            <div class="stamina-wrap">
+              <span>ENERJİ <strong id="hud-stamina-txt">100%</strong></span>
+              <div class="stamina-track"><div id="hud-stamina-bar" class="stamina-fill" style="width:100%"></div></div>
+            </div>
+            <div id="hud-grade-pill" class="grade-pill">
+              <small>NOT</small>
+              <span id="hud-grade-val">C+</span>
+            </div>
+            <button id="btn-toggle-touch" class="btn btn-sm" title="Dokunmatik / Sanal Joystick Göster-Gizle">📱</button>
+            <button id="btn-match-mute" class="btn btn-sm">🔊</button>
+            <button id="btn-match-pause" class="btn btn-sm">⏸</button>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="game-canvas" width="480" height="270"></canvas>
+          <canvas id="game-overlay-canvas" width="960" height="540"></canvas>
+
+          <!-- BallSZN-Style Translucent Floating Mobile Controls Overlay -->
+          <div id="touch-controls-bar" class="floating-touch-hud hidden">
+            <div id="virtual-joystick" class="vjoy-base" title="Sürükleyerek kontrol et">
+              <div id="virtual-joystick-knob" class="vjoy-knob"></div>
+            </div>
+            <div class="circle-shot-pad">
+              <button class="circle-btn c-lob touch-btn" data-vkey="lob"><span>LOB</span></button>
+              <button class="circle-btn c-slice touch-btn" data-vkey="slice"><span>SLICE</span></button>
+              <button class="circle-btn c-main touch-btn" data-vkey="topspin"><span>🎾<br/>VUR</span></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="commentary-bar">
+          <span id="hud-commentary">MAÇ BAŞLIYOR!</span>
+          <span id="hud-surface-tag" class="pill">PRO SERT KORT</span>
+        </div>
+
+        <div class="controls-strip">
+          <div class="kbd-legend">
+            <span class="kbd">WASD</span> / <span class="kbd">OKLAR</span> Hareket
+            &nbsp;•&nbsp;
+            <span class="kbd">SPACE</span> / <span class="kbd">J</span> Servis &amp; Topspin
+            &nbsp;•&nbsp;
+            <span class="kbd">K</span> Slice &nbsp;/&nbsp; <span class="kbd">↓+K</span> Drop
+            &nbsp;•&nbsp;
+            <span class="kbd">L</span> Lob
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+  <!-- Pre-Match VS Setup Modal (Visual, Clear, Difficulty & Real ATP/Grand Slam Length!) -->
+  <div id="modal-quick" class="modal-backdrop hidden">
+    <div class="modal-card pre-match-modal">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h2 style="margin:0;">🎾 MAÇ ÖNCESİ AYARLARI</h2>
+        <button id="btn-quick-cancel" class="btn btn-sm">✕ KAPAT</button>
+      </div>
+
+      <!-- Visual VS Tale-of-the-Tape Cards -->
+      <div class="vs-grid">
+        <div class="vs-card">
+          <div class="vs-card-top">
+            <canvas id="quick-p-portrait" class="pixel-portrait" width="64" height="64"></canvas>
+            <div>
+              <div style="font-size:11px; color:var(--green-bright); font-weight:700;">SENİN OYUNCUN</div>
+              <div id="quick-p-ovr" class="sb-ovr" style="margin-top:4px; display:inline-block;">96 OVR</div>
+            </div>
+          </div>
+          <select id="quick-player" class="select-input" style="margin-top:8px; font-size:13px;"></select>
+        </div>
+
+        <div class="vs-badge pixel-font">VS</div>
+
+        <div class="vs-card">
+          <div class="vs-card-top">
+            <canvas id="quick-r-portrait" class="pixel-portrait" width="64" height="64"></canvas>
+            <div>
+              <div style="font-size:11px; color:var(--orange); font-weight:700;">RAKİP</div>
+              <div id="quick-r-ovr" class="sb-ovr" style="margin-top:4px; display:inline-block;">98 OVR</div>
+            </div>
+          </div>
+          <select id="quick-rival" class="select-input" style="margin-top:8px; font-size:13px;"></select>
+        </div>
+      </div>
+
+      <!-- Clean Pill Selectors -->
+      <div class="setup-section">
+        <label>MAÇ FORMATI &amp; ZEMİN</label>
+        <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between;">
+          <div id="pills-format" class="pill-group">
+            <button type="button" class="opt-pill active" data-val="singles">🎾 Tekler (1v1)</button>
+            <button type="button" class="opt-pill" data-val="doubles">🤝 Çiftler (2v2)</button>
+          </div>
+          <div id="pills-surface" class="pill-group">
+            <button type="button" class="opt-pill" data-val="street">Sokak</button>
+            <button type="button" class="opt-pill" data-val="clay">Toprak</button>
+            <button type="button" class="opt-pill active" data-val="hard">Sert</button>
+            <button type="button" class="opt-pill" data-val="grass">Çim</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="setup-section">
+        <label>ZORLUK SEVİYESİ (YAPAY ZEKA)</label>
+        <div id="pills-difficulty" class="pill-group">
+          <button type="button" class="opt-pill" data-val="easy">Kolay</button>
+          <button type="button" class="opt-pill active" data-val="normal">Normal</button>
+          <button type="button" class="opt-pill" data-val="hard">Zor</button>
+          <button type="button" class="opt-pill" data-val="legend">Efsane</button>
+        </div>
+      </div>
+
+      <div class="setup-section">
+        <label>MAÇ UZUNLUĞU (SET &amp; OYUN)</label>
+        <div id="pills-length" class="pill-group">
+          <button type="button" class="opt-pill active" data-val="quick3">Hızlı • 3 Oyun</button>
+          <button type="button" class="opt-pill" data-val="short4">Kısa Set • 4 Oyun</button>
+          <button type="button" class="opt-pill" data-val="set6">Gerçek 1 Set • 6 Oyun</button>
+          <button type="button" class="opt-pill" data-val="atp3">ATP • 3 Setten 2'si</button>
+          <button type="button" class="opt-pill" data-val="slam5">Grand Slam • 5 Setten 3'ü</button>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+        <button id="btn-quick-start" class="btn btn-primary btn-lg" style="width:100%;">▶ KORTA ÇIK &amp; BAŞLA</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Modal -->
+  <div id="modal-pause" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:380px; text-align:center;">
+      <h2>⏸ MAÇ DURAKLATILDI</h2>
+      <p style="color:var(--muted); margin-bottom:16px; font-size:14px;">Kısa bir mola. Devam etmeye hazır mısın?</p>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <button id="btn-resume-match" class="btn btn-primary">▶ DEVAM ET</button>
+        <button id="btn-quit-match" class="btn btn-danger">🚪 MAÇTAN ÇIK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Post-Match / Drill Result Modal -->
+  <div id="modal-result" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div id="res-banner" class="result-banner win">
+        <h2 id="res-title" style="margin-bottom:4px;">🏆 GALİBİYET!</h2>
+        <div id="res-score-line" style="font-size:15px; font-weight:700;">3 - 1</div>
+      </div>
+
+      <div id="res-stats-grid" class="result-grid"></div>
+
+      <div id="res-rewards" class="reward-box"></div>
+
+      <div id="res-extras" style="margin-bottom:12px;"></div>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button id="btn-res-continue" class="btn btn-primary btn-lg">DEVAM ET →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts loaded in clean dependency order (works on both file:// and http://localhost!) -->
+  <script src="js/three.min.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/renderer3d.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>
