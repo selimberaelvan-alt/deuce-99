@@ -9,7 +9,15 @@
   let engine = null;
   let isQuickMatch = false;
   let titleHeroRaf = null;
-  let touchMode = window.matchMedia && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 760);
+  const isCapacitorApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const isMobileDevice =
+    isCapacitorApp ||
+    (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  let touchMode = isMobileDevice;
+  if (isMobileDevice) {
+    document.body.classList.add('mobile-native');
+  }
 
   // Creator working draft
   const draft = {
