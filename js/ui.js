@@ -58,7 +58,7 @@
         oGames: 2,
         pPts: '40',
         oPts: '40',
-        ledFlash: 'DEUCE 99',
+        ledFlash: 'DEUCE',
       });
       CourtSZN.sprites.drawNet(ctx);
       titleHeroRaf = requestAnimationFrame(tick);
@@ -77,12 +77,31 @@
   function initTitle() {
     career = CourtSZN.state.loadCareer();
     const contBtn = $('btn-continue-career');
+    const careerPill = $('title-career-pill');
     if (career) {
       const ovr = CourtSZN.state.calcOvr(CourtSZN.state.calcEffectiveStats(career));
-      contBtn.textContent = `▶ DEVAM ET: ${career.name} (${ovr} OVR • #${career.rank})`;
+      const weekDef = CourtSZN.state.getCurrentCalendarWeek
+        ? CourtSZN.state.getCurrentCalendarWeek(career)
+        : { month: 'OCAK', week: career.week || 1 };
+      const contTitle = $('tile-cont-title');
+      const contSub = $('tile-cont-sub');
+      if (contTitle) contTitle.textContent = `DEVAM ET • ${career.name}`;
+      if (contSub) contSub.textContent = `S${career.season} H${career.week} (${weekDef.month}) • #${career.rank} • ${ovr} OVR`;
       contBtn.classList.remove('hidden');
+      if (careerPill) {
+        careerPill.innerHTML = `
+          <div>
+            <div style="font-size:11px; color:var(--green-bright); font-weight:800; letter-spacing:1px;">AKTİF KARİYER • ${career.gender === 'female' ? 'WTA' : 'ATP'}</div>
+            <div style="font-size:16px; font-weight:900; margin-top:2px;">${career.name} <span style="color:var(--gold)">#${career.rank}</span></div>
+            <div style="font-size:12px; color:var(--muted); margin-top:2px;">Sezon ${career.season} • Hafta ${career.week}/12 (${weekDef.month}) • 🏆 ${career.trophies.length} Kupa</div>
+          </div>
+          <div class="ovr-badge ${ovrClass(ovr)}" style="min-width:52px; padding:4px 8px;">${ovr}<small>OVR</small></div>
+        `;
+        careerPill.classList.remove('hidden');
+      }
     } else {
       contBtn.classList.add('hidden');
+      if (careerPill) careerPill.classList.add('hidden');
     }
     showScreen('title');
   }
@@ -226,87 +245,248 @@
     }).join('');
   }
 
+  function pickMatchObjective(seed = 0) {
+    const objs = CourtSZN.data.MATCH_OBJECTIVES || [];
+    if (!objs.length) return null;
+    return objs[Math.abs(seed) % objs.length];
+  }
+
   function renderPlayTab() {
-    const tier = CourtSZN.data.TIERS[career.tier] || CourtSZN.data.TIERS[0];
-    const surface = CourtSZN.data.SURFACES[tier.surface];
-
-    $('hub-tier-banner').innerHTML = `
-      <div>
-        <div style="font-size:12px; color:${tier.color}; font-weight:700;">AKTİF LİG • ${surface.name.toUpperCase()}</div>
-        <h3 style="font-size:18px;">${tier.name}</h3>
-        <div style="font-size:13px; color:var(--muted);">${tier.desc}</div>
-      </div>
-      <div style="text-align:right;">
-        <div class="pill" style="color:var(--gold)">Ödül: ~${tier.rewardCoins} Coin / ${tier.rewardSp} SP</div>
-        <div style="font-size:12px; color:var(--muted); margin-top:4px;">Terfi Hedefi: İlk #${tier.targetRank} veya Kupa</div>
-      </div>
-    `;
-
-    // Tournament progress display
+    const cal = CourtSZN.data.SEASON_CALENDAR || [];
+    const weekDef = CourtSZN.state.getCurrentCalendarWeek(career);
+    const calHeader = $('hub-calendar-header');
+    const activeWrap = $('hub-active-tournament');
+    const eventsWrap = $('hub-week-events');
+    const extrasWrap = $('hub-week-extras');
     const tp = career.tournamentProgress;
-    const roundNames = ['Çeyrek Final', 'Yarı Final', 'FİNAL'];
-    const bracketEl = $('tourn-bracket-status');
-    const tournBtn = $('btn-play-tournament');
 
-    if (tp && tp.active) {
-      const curRival = CourtSZN.data.findRivalById
-        ? CourtSZN.data.findRivalById(tp.opponents[tp.round])
-        : CourtSZN.data.RIVALS[0];
-      $('tourn-desc').textContent = `Turnuva devam ediyor! Sıradaki rakip: ${curRival.name} (${curRival.ovr} OVR)`;
-      bracketEl.innerHTML = roundNames
-        .map((rn, idx) => {
-          const st = idx < tp.round ? '✅' : idx === tp.round ? '▶' : '🔒';
-          const col = idx === tp.round ? 'var(--gold)' : idx < tp.round ? 'var(--green-bright)' : 'var(--muted)';
-          return `<span class="pill" style="color:${col}">${st} ${rn}</span>`;
+    if (calHeader && weekDef) {
+      const stripHtml = cal
+        .map((w) => {
+          const isCur = w.week === (career.week || 1);
+          const isDone = w.week < (career.week || 1);
+          const hasSlam = w.events.some((e) => e.isSlam);
+          return `<div class="cal-week-dot ${isCur ? 'current' : isDone ? 'done' : ''} ${hasSlam ? 'slam' : ''}" title="H${w.week}: ${w.month}">${w.week}</div>`;
         })
         .join('');
-      tournBtn.textContent = `🏆 ${roundNames[tp.round].toLocaleUpperCase('tr-TR')} OYNA`;
-    } else {
-      $('tourn-desc').textContent = `${tier.tournamentName}: 3 maç üst üste kazan, kupayı kaldır ve üst lige yüksel!`;
-      bracketEl.innerHTML = `<span class="pill">${tier.tournamentName}</span><span class="pill" style="color:var(--gold)">+${Math.round(tier.rewardCoins * 0.8)} Kupa Bonusu</span>`;
-      tournBtn.textContent = '🏆 TURNUVAYA GİR';
+
+      calHeader.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div>
+            <div style="font-size:11px; color:var(--green-bright); font-weight:800; letter-spacing:1px;">SEZON ${career.season} • HAFTA ${weekDef.week} / 12 • ${weekDef.month}</div>
+            <h3 style="font-size:17px; margin-top:2px;">${weekDef.title}</h3>
+          </div>
+          <div style="text-align:right;">
+            <span class="pill" style="color:var(--gold); border-color:rgba(250,204,21,0.4);">🌍 Dünya Sırası: #${career.rank}</span>
+          </div>
+        </div>
+        <div class="cal-week-strip">${stripHtml}</div>
+      `;
     }
 
-    // 4 Grand Slams Grid
-    const slamsGrid = $('hub-slams-grid');
-    if (slamsGrid) {
-      slamsGrid.innerHTML = CourtSZN.data.GRAND_SLAMS.map((sl) => {
-        const won = career.trophies.some((tr) => tr.name === sl.name);
-        return `
-          <div class="slam-card" style="border-color:${won ? 'var(--gold)' : 'var(--border)'}">
-            <div>
-              <div style="font-size:10px; color:${sl.color}; font-weight:700;">${sl.tag}</div>
-              <div style="font-size:13px; font-weight:700; margin-top:2px;">${won ? '🏆 ' : ''}${sl.name}</div>
+    // Active Tournament Bracket Banner
+    if (activeWrap) {
+      if (tp && tp.active) {
+        const roundNames = tp.isQualifying || (tp.totalRounds || 3) >= 4
+          ? ['Eleme Turu', 'Çeyrek Final', 'Yarı Final', 'FİNAL']
+          : ['Çeyrek Final', 'Yarı Final', 'FİNAL'];
+        const curRival = CourtSZN.data.findRivalById
+          ? CourtSZN.data.findRivalById(tp.opponents[tp.round], tp.tier)
+          : CourtSZN.data.RIVALS[0];
+        const h2h = (career.h2h && career.h2h[curRival.id]) || { w: 0, l: 0 };
+        const obj = pickMatchObjective((career.week || 1) + tp.round + career.wins);
+        const surf = CourtSZN.data.SURFACES[tp.customSurface] || CourtSZN.data.SURFACES.hard;
+
+        activeWrap.classList.remove('hidden');
+        activeWrap.innerHTML = `
+          <div class="active-tourn-card">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px;">
+              <div>
+                <div style="font-size:11px; color:var(--gold); font-weight:800;">🏆 DEVAM EDEN TURNUVA • ${surf.name.toLocaleUpperCase('tr-TR')}</div>
+                <h3 style="font-size:18px; margin-top:2px;">${tp.customName}</h3>
+                <div style="font-size:13px; color:var(--muted); margin-top:3px;">
+                  Sıradaki Rakip: <strong style="color:#fff">${curRival.name}</strong> (${curRival.ovr} OVR • ${curRival.flag})
+                  <span class="pill" style="margin-left:6px; font-size:11px;">H2H: ${h2h.w} - ${h2h.l}</span>
+                </div>
+                ${obj ? `<div style="font-size:12px; color:var(--green-bright); margin-top:5px;">🎯 Maç Hedefi: ${obj.text} <strong>(+$${obj.rewardCoins} / +${obj.rewardSp} SP)</strong></div>` : ''}
+              </div>
+              <button id="btn-play-active-tourn" class="btn btn-gold">▶ ${(roundNames[tp.round] || 'MAÇ').toLocaleUpperCase('tr-TR')} OYNA</button>
             </div>
-            <button class="btn btn-sm ${career.tier >= 3 ? 'btn-gold' : ''}" data-slam="${sl.id}" style="width:100%">
-              ${career.tier >= 3 ? '▶ OYNA' : '🔒 MASTERS+'}
-            </button>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">
+              ${roundNames
+                .map((rn, idx) => {
+                  const st = idx < tp.round ? '✅' : idx === tp.round ? '▶' : '🔒';
+                  const col = idx === tp.round ? 'var(--gold)' : idx < tp.round ? 'var(--green-bright)' : 'var(--muted)';
+                  return `<span class="pill" style="color:${col}">${st} ${rn}</span>`;
+                })
+                .join('')}
+            </div>
           </div>
         `;
-      }).join('');
 
-      slamsGrid.querySelectorAll('button[data-slam]').forEach((btn) => {
+        const playBtn = $('btn-play-active-tourn');
+        if (playBtn) {
+          playBtn.onclick = () => {
+            CourtSZN.audio.playClick();
+            launchMatch({
+              mode: 'match',
+              rival: curRival,
+              surfaceId: tp.customSurface || 'hard',
+              gamesToWin: tp.gamesToWin || 3,
+              setsToWin: tp.setsToWin || 1,
+              isTournament: true,
+              tournamentRound: tp.round,
+              objective: obj,
+              quick: false,
+            });
+          };
+        }
+      } else {
+        activeWrap.classList.add('hidden');
+        activeWrap.innerHTML = '';
+      }
+    }
+
+    // This Week's Concurrent Tournaments
+    if (eventsWrap && weekDef) {
+      const hasActive = !!(tp && tp.active);
+      eventsWrap.innerHTML = weekDef.events
+        .map((ev) => {
+          const entry = CourtSZN.state.getTournamentEntryStatus(career, ev);
+          const surf = CourtSZN.data.SURFACES[ev.surface] || CourtSZN.data.SURFACES.hard;
+          const locked = entry.status === 'locked';
+          const btnDisabled = locked || hasActive;
+          const btnLabel = hasActive
+            ? 'TURNUVA SÜRÜYOR'
+            : locked
+            ? `🔒 ${entry.label}`
+            : entry.status === 'qualifying'
+            ? '⚡ ELEMEDEN KATIL (4 MAÇ)'
+            : '🎾 ANA TABLODAN KATIL';
+          return `
+            <div class="event-card ${ev.isSlam ? 'is-slam' : ''} ${locked ? 'is-locked' : ''}" style="border-top: 3px solid ${ev.color}">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                <span class="pill" style="color:${ev.color}; border-color:${ev.color}55; font-size:10px;">${ev.cat}</span>
+                <span class="pill" style="color:${entry.color}; font-size:10px;">${entry.label}</span>
+              </div>
+              <h4 style="font-size:15px; margin:8px 0 4px;">${ev.isSlam ? '🏆 ' : ''}${ev.name}</h4>
+              <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">
+                ${surf.name} • <strong>${ev.pts} Puan</strong> • ${ev.setsToWin > 1 ? `${ev.setsToWin} Set` : `${ev.gamesToWin} Oyun`}
+              </div>
+              <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:10px;">
+                <span style="color:var(--gold); font-weight:700;">~$${ev.coins} Coin</span>
+                <span style="color:var(--green-bright); font-weight:700;">~${ev.sp} SP</span>
+              </div>
+              <button class="btn btn-sm ${ev.isSlam && !btnDisabled ? 'btn-gold' : !btnDisabled ? 'btn-primary' : ''}" data-cal-ev="${ev.id}" style="width:100%" ${btnDisabled ? 'disabled' : ''}>
+                ${btnLabel}
+              </button>
+            </div>
+          `;
+        })
+        .join('');
+
+      eventsWrap.querySelectorAll('button[data-cal-ev]').forEach((btn) => {
         btn.onclick = () => {
-          const slId = btn.dataset.slam;
-          if (career.tier < 3) {
-            alert('Grand Slam turnuvaları Masters 1000 liginde açılır! Hemen denemek için Ana Menü → Hızlı Maç kullanabilirsin.');
-            return;
-          }
+          const ev = weekDef.events.find((e) => e.id === btn.dataset.calEv);
+          if (!ev) return;
           CourtSZN.audio.playClick();
-          CourtSZN.state.startTournament(career, 4, slId);
-          const tp = career.tournamentProgress;
-          const rival = CourtSZN.data.RIVALS.find((r) => r.id === tp.opponents[0]) || CourtSZN.data.RIVALS[20];
+          const prog = CourtSZN.state.startCalendarEvent(career, ev);
+          if (!prog) return;
+          const rival = CourtSZN.data.findRivalById
+            ? CourtSZN.data.findRivalById(prog.opponents[0], prog.tier)
+            : CourtSZN.data.RIVALS[0];
+          const obj = pickMatchObjective((career.week || 1) + career.wins);
           launchMatch({
             mode: 'match',
             rival,
-            surfaceId: tp.customSurface || 'grass',
-            gamesToWin: 4,
+            surfaceId: prog.customSurface || ev.surface,
+            gamesToWin: prog.gamesToWin || 3,
+            setsToWin: prog.setsToWin || 1,
             isTournament: true,
             tournamentRound: 0,
+            objective: obj,
             quick: false,
           });
         };
       });
+    }
+
+    // Weekly Extras: Organic 2v2 Doubles Invite + 1x/Week Target Training
+    if (extrasWrap) {
+      const invite = CourtSZN.state.getWeeklyDoublesInvite ? CourtSZN.state.getWeeklyDoublesInvite(career) : null;
+      const trained = !!career.trainedThisWeek;
+      const hasActive = !!(tp && tp.active);
+
+      const inviteCard = invite
+        ? `
+          <div class="extra-card">
+            <div>
+              <div style="font-size:11px; color:var(--purple); font-weight:800;">🤝 HAFTALIK 2v2 ÇİFTLER DAVETİ</div>
+              <div style="font-size:13px; font-weight:700; margin-top:2px;">${invite.partner.name} (${invite.partner.ovr} OVR) seni partner olarak çağırıyor!</div>
+              <div style="font-size:12px; color:var(--muted);">Rakip Takım: ${invite.rival.name} (${invite.rival.ovr} OVR) &amp; Partneri</div>
+            </div>
+            <button id="btn-accept-doubles" class="btn btn-sm btn-purple" ${hasActive ? 'disabled' : ''}>🤝 DAVETİ KABUL ET</button>
+          </div>
+        `
+        : `
+          <div class="extra-card" style="opacity:0.75;">
+            <div>
+              <div style="font-size:11px; color:var(--muted); font-weight:800;">🤝 2v2 ÇİFTLER DAVETİ</div>
+              <div style="font-size:12px; color:var(--muted); margin-top:2px;">Bu hafta yeni çiftler daveti yok — tekler turnuvana odaklan!</div>
+            </div>
+          </div>
+        `;
+
+      const drillCard = `
+        <div class="extra-card">
+          <div>
+            <div style="font-size:11px; color:var(--green-bright); font-weight:800;">🎯 HAFTALIK HEDEF ANTRENMANI (1x/HAFTA)</div>
+            <div style="font-size:12px; color:var(--muted); margin-top:2px;">
+              ${trained ? 'Bu haftaki antrenmanını tamamladın. Haftaya tekrar açılır.' : '12 topta hedefleri vur, ekstra SP ve Coin kazan! (0 isabet = 0 ödül)'}
+            </div>
+          </div>
+          <button id="btn-weekly-drill" class="btn btn-sm ${trained ? '' : 'btn-primary'}" ${trained ? 'disabled' : ''}>
+            ${trained ? '✓ BU HAFTA YAPILDI' : '🎯 ANTRENMANA GİR'}
+          </button>
+        </div>
+      `;
+
+      extrasWrap.innerHTML = inviteCard + drillCard;
+
+      const accBtn = $('btn-accept-doubles');
+      if (accBtn && invite) {
+        accBtn.onclick = () => {
+          CourtSZN.audio.playClick();
+          const tier = CourtSZN.data.TIERS[career.tier] || CourtSZN.data.TIERS[0];
+          const obj = pickMatchObjective((career.week || 1) + 7);
+          launchMatch({
+            mode: 'match',
+            isDoubles: true,
+            partner: invite.partner,
+            rival: invite.rival,
+            surfaceId: weekDef && weekDef.events[0] ? weekDef.events[0].surface : tier.surface,
+            gamesToWin: 3,
+            setsToWin: 1,
+            isTournament: false,
+            objective: obj,
+            quick: false,
+          });
+        };
+      }
+
+      const drillBtn = $('btn-weekly-drill');
+      if (drillBtn && !trained) {
+        drillBtn.onclick = () => {
+          CourtSZN.audio.playClick();
+          const surf = weekDef && weekDef.events[0] ? weekDef.events[0].surface : 'hard';
+          launchMatch({
+            mode: 'drill',
+            rival: CourtSZN.data.RIVALS[0],
+            surfaceId: surf,
+            quick: false,
+          });
+        };
+      }
     }
 
     $('hub-news-list').innerHTML = (career.news || []).map((n) => `<li>${n}</li>`).join('');
@@ -342,6 +522,11 @@
   }
 
   function renderUpgradeTab() {
+    const campSm = $('btn-sp-camp-sm');
+    const campLg = $('btn-sp-camp-lg');
+    if (campSm) campSm.disabled = career.coins < 300;
+    if (campLg) campLg.disabled = career.coins < 700;
+
     const wrap = $('upgrade-list');
     wrap.innerHTML = '';
 
@@ -543,7 +728,7 @@
     };
   }
 
-  function launchMatch({ mode, rival, surfaceId, gamesToWin, setsToWin, difficulty, isTournament, tournamentRound, quick, isDoubles, customPlayer }) {
+  function launchMatch({ mode, rival, partner, objective, surfaceId, gamesToWin, setsToWin, difficulty, isTournament, tournamentRound, quick, isDoubles, customPlayer }) {
     isQuickMatch = !!quick;
     showScreen('match');
     $('modal-pause').classList.add('hidden');
@@ -558,7 +743,9 @@
       mode: mode || 'match',
       isDoubles: !!isDoubles,
       player: buildPlayerPayload(customPlayer || null),
+      partner: partner || null,
       rival,
+      objective: objective || null,
       surfaceId,
       gamesToWin: gamesToWin || 3,
       setsToWin: setsToWin || 1,
@@ -754,10 +941,18 @@
       : `${result.pGames} - ${result.oGames}`;
     $('res-score-line').textContent = `${scoreTxt}  (${result.rival.name} • ${result.rival.ovr} OVR)`;
 
+    const fsTot = result.stats.firstServesTotal || 0;
+    const fsIn = result.stats.firstServesIn || 0;
+    const fsPct = fsTot > 0 ? `${Math.round((fsIn / fsTot) * 100)}%` : '—';
+    const dfCount = result.stats.doubleFaults || 0;
+    const ueCount = result.stats.unforcedErrors || 0;
+
     $('res-stats-grid').innerHTML = `
       <div class="kpi"><div class="val" style="color:${result.gradeColor}">${result.grade} (${result.gradeMult}x)</div><div class="lbl">PERFORMANS NOTU</div></div>
+      <div class="kpi"><div class="val" style="color:var(--blue)">${fsPct}</div><div class="lbl">1. SERVİS %</div></div>
+      <div class="kpi"><div class="val" style="color:var(--gold)">${result.stats.aces} / ${dfCount}</div><div class="lbl">ACE / ÇİFT HATA</div></div>
+      <div class="kpi"><div class="val" style="color:var(--green-bright)">${result.stats.winners} / ${ueCount}</div><div class="lbl">WINNER / HATA</div></div>
       <div class="kpi"><div class="val" style="color:var(--green-bright)">${result.stats.perfects}</div><div class="lbl">YEŞİL PERFECT</div></div>
-      <div class="kpi"><div class="val" style="color:var(--gold)">${result.stats.aces} / ${result.stats.winners}</div><div class="lbl">ACE / WINNER</div></div>
       <div class="kpi"><div class="val">${result.stats.fastestServe || 150} KM/H</div><div class="lbl">EN HIZLI SERVİS</div></div>
     `;
 
@@ -769,12 +964,19 @@
       const prog = CourtSZN.state.applyMatchResult(career, result);
       rewardsEl.classList.remove('hidden');
       rewardsEl.innerHTML = `
-        <div><div class="big">+$${prog.earnedCoins}</div><div style="font-size:12px; color:var(--muted);">SZN COIN</div></div>
+        <div><div class="big">+$${prog.earnedCoins}</div><div style="font-size:12px; color:var(--muted);">DEUCE COIN</div></div>
         <div><div class="big" style="color:var(--green-bright)">+${prog.earnedSp} ⚡</div><div style="font-size:12px; color:var(--muted);">SKILL POINTS</div></div>
         <div><div class="big" style="color:var(--blue)">#${career.rank} ${prog.rankDelta > 0 ? `▲${prog.rankDelta}` : ''}</div><div style="font-size:12px; color:var(--muted);">DÜNYA SIRASI</div></div>
       `;
 
       const notes = [];
+      if (result.rival && career.h2h && career.h2h[result.rival.id]) {
+        const h2h = career.h2h[result.rival.id];
+        notes.push(`<div class="pill" style="color:var(--blue); margin:3px;">⚔️ H2H (${result.rival.name}): ${h2h.w}G - ${h2h.l}M</div>`);
+      }
+      if (prog.objectiveBonus) {
+        notes.push(`<div class="pill" style="color:var(--green-bright); margin:3px;">🎯 HEDEF TAMAMLANDI: ${prog.objectiveBonus.text} (+$${prog.objectiveBonus.rewardCoins} • +${prog.objectiveBonus.rewardSp} SP)</div>`);
+      }
       if (prog.wonTrophy) notes.push(`<div class="pill" style="color:var(--gold); margin:3px;">🏆 KUPA KAZANDIN: ${prog.wonTrophy.name}!</div>`);
       if (prog.promotedTier) notes.push(`<div class="pill" style="color:var(--green-bright); margin:3px;">🚀 YENİ LİG AÇILDI: ${prog.promotedTier.name}!</div>`);
       if (prog.newBadges.length) {
@@ -782,31 +984,52 @@
           notes.push(`<div class="pill" style="color:var(--purple); margin:3px;">🎖️ ROZET: ${b.icon} ${b.name}</div>`);
         });
       }
+      if (prog.seasonSummary) {
+        const ss = prog.seasonSummary;
+        notes.push(`
+          <div class="card-subtle" style="margin-top:10px; border:1px solid var(--gold); text-align:left;">
+            <div style="font-size:11px; color:var(--gold); font-weight:800;">🎉 SEZON ${ss.season} ÖZETİ &amp; YIL SONU ÖDÜLÜ</div>
+            <div style="font-size:15px; font-weight:900; margin:4px 0;">${ss.award}</div>
+            <div style="font-size:12px; color:var(--muted);">
+              Yıl Sonu Sırası: <strong style="color:#fff">#${ss.endRank}</strong> (+${ss.rankGain} sıra) •
+              ${ss.wins}G-${ss.losses}M • 🏆 ${ss.titles} Kupa
+            </div>
+            <div style="font-size:12px; color:var(--green-bright); margin-top:4px; font-weight:700;">
+              Sezon Sonu Primi: +$${ss.bonusCoins} Coin • +${ss.bonusSp} SP
+            </div>
+          </div>
+        `);
+      }
       extrasEl.innerHTML = notes.join('');
     } else {
       rewardsEl.classList.add('hidden');
-      extrasEl.innerHTML = `<div style="text-align:center; color:var(--muted); font-size:13px;">Hızlı Maç tamamlandı. Ödül ve sıralama için MyCareer modunu oyna!</div>`;
+      extrasEl.innerHTML = `<div style="text-align:center; color:var(--muted); font-size:13px;">Hızlı Maç tamamlandı. Ödül ve sıralama için Kariyer modunu oyna!</div>`;
     }
 
     $('modal-result').classList.remove('hidden');
   }
 
   function handleDrillComplete(d) {
-    const coins = Math.round(45 + d.score * 0.14);
-    const sp = Math.round(14 + d.hits * 4 + d.perfects * 2);
+    const coins = d.hits > 0 ? Math.round(35 + d.score * 0.14) : 0;
+    const sp = d.hits > 0 ? Math.round(12 + d.hits * 4 + d.perfects * 2) : 0;
 
     if (career) {
+      career.trainedThisWeek = true;
       career.coins += coins;
       career.sp += sp;
       career.totals.perfects += d.perfects;
-      career.news.unshift(`🎯 Antrenman tamamlandı! ${d.hits}/12 hedef isabeti (+${sp} SP, +${coins} Coin).`);
+      career.news.unshift(
+        d.hits > 0
+          ? `🎯 Antrenman tamamlandı! ${d.hits}/12 hedef isabeti (+${sp} SP, +$${coins} Coin).`
+          : `🎯 Antrenman bitti ancak hiç hedef vurulmadı (0 ödül).`
+      );
       career.news = career.news.slice(0, 8);
       CourtSZN.state.checkAndAwardBadges(career);
       CourtSZN.state.saveCareer(career);
     }
 
-    $('res-banner').className = 'result-banner win';
-    $('res-title').textContent = '🎯 ANTRENMAN TAMAMLANDI!';
+    $('res-banner').className = `result-banner ${d.hits > 0 ? 'win' : 'lose'}`;
+    $('res-title').textContent = d.hits > 0 ? '🎯 ANTRENMAN TAMAMLANDI!' : '🎯 HEDEF VURULMADI';
     $('res-score-line').textContent = `Toplam Puan: ${d.score}`;
     $('res-stats-grid').innerHTML = `
       <div class="kpi"><div class="val" style="color:var(--gold)">${d.hits} / 12</div><div class="lbl">HEDEF İSABETİ</div></div>
@@ -814,10 +1037,12 @@
     `;
     $('res-rewards').classList.remove('hidden');
     $('res-rewards').innerHTML = `
-      <div><div class="big">+$${coins}</div><div style="font-size:12px; color:var(--muted);">SZN COIN</div></div>
+      <div><div class="big">+$${coins}</div><div style="font-size:12px; color:var(--muted);">DEUCE COIN</div></div>
       <div><div class="big" style="color:var(--green-bright)">+${sp} ⚡</div><div style="font-size:12px; color:var(--muted);">SKILL POINTS</div></div>
     `;
-    $('res-extras').innerHTML = '';
+    $('res-extras').innerHTML = d.hits === 0
+      ? `<div style="text-align:center; color:var(--muted); font-size:12px;">Ödül kazanmak için en az 1 hedef vurmalısın.</div>`
+      : '';
     $('modal-result').classList.remove('hidden');
   }
 
@@ -925,11 +1150,38 @@
     $('quick-player').onchange = updateQuickPortraits;
     $('quick-rival').onchange = updateQuickPortraits;
 
-    $('btn-quick-match').onclick = () => {
+    const openQuickModal = (presetFormat = 'singles') => {
       CourtSZN.audio.playClick();
+      quickCfg.format = presetFormat;
+      const fmtGrp = $('pills-format');
+      if (fmtGrp) {
+        fmtGrp.querySelectorAll('.opt-pill').forEach((b) => b.classList.toggle('active', b.dataset.val === presetFormat));
+      }
       populateQuickRosters();
       $('modal-quick').classList.remove('hidden');
     };
+
+    $('btn-quick-match').onclick = () => openQuickModal('singles');
+    if ($('btn-quick-doubles')) {
+      $('btn-quick-doubles').onclick = () => openQuickModal('doubles');
+    }
+
+    // Coin -> SP Training Camp buttons in Upgrade Tab
+    const bindSpCamp = (btnId, cost, gain) => {
+      const btn = $(btnId);
+      if (!btn) return;
+      btn.onclick = () => {
+        if (!career) return;
+        if (CourtSZN.state.buySpCamp(career, cost, gain)) {
+          CourtSZN.audio.playUpgrade();
+          renderHubSidebar();
+          renderUpgradeTab();
+          renderPlayTab();
+        }
+      };
+    };
+    bindSpCamp('btn-sp-camp-sm', 300, 45);
+    bindSpCamp('btn-sp-camp-lg', 700, 120);
     $('btn-quick-cancel').onclick = () => $('modal-quick').classList.add('hidden');
     $('btn-quick-start').onclick = () => {
       CourtSZN.audio.playClick();
@@ -1038,70 +1290,75 @@
     if ($('btn-match-cam')) $('btn-match-cam').onclick = cycleCamera;
     if ($('btn-pause-cam-mode')) $('btn-pause-cam-mode').onclick = cycleCamera;
 
-    // Play League Match
-    $('btn-play-league').onclick = () => {
-      CourtSZN.audio.playClick();
-      const tier = CourtSZN.data.TIERS[career.tier] || CourtSZN.data.TIERS[0];
-      const rival = CourtSZN.state.pickNextExhibitionRival(career);
-      launchMatch({
-        mode: 'match',
-        rival,
-        surfaceId: rival.surface || tier.surface,
-        gamesToWin: tier.gamesToWin,
-        isTournament: false,
-        quick: false,
-      });
-    };
+    // Legacy hub buttons (guarded — replaced by Seasonal Calendar Hub)
+    if ($('btn-play-league')) {
+      $('btn-play-league').onclick = () => {
+        CourtSZN.audio.playClick();
+        const tier = CourtSZN.data.TIERS[career.tier] || CourtSZN.data.TIERS[0];
+        const rival = CourtSZN.state.pickNextExhibitionRival(career);
+        launchMatch({
+          mode: 'match',
+          rival,
+          surfaceId: rival.surface || tier.surface,
+          gamesToWin: tier.gamesToWin,
+          isTournament: false,
+          quick: false,
+        });
+      };
+    }
 
-    // Play Tournament Match
-    $('btn-play-tournament').onclick = () => {
-      CourtSZN.audio.playClick();
-      if (!career.tournamentProgress || !career.tournamentProgress.active) {
-        CourtSZN.state.startTournament(career, career.tier);
-      }
-      const tp = career.tournamentProgress;
-      const tier = CourtSZN.data.TIERS[tp.tier] || CourtSZN.data.TIERS[0];
-      const rival = CourtSZN.data.findRivalById
-        ? CourtSZN.data.findRivalById(tp.opponents[tp.round])
-        : CourtSZN.data.RIVALS[0];
-      launchMatch({
-        mode: 'match',
-        rival,
-        surfaceId: tp.customSurface || tier.surface,
-        gamesToWin: tp.round === 2 ? Math.max(3, tier.gamesToWin) : 3,
-        isTournament: true,
-        tournamentRound: tp.round,
-        quick: false,
-      });
-    };
+    if ($('btn-play-tournament')) {
+      $('btn-play-tournament').onclick = () => {
+        CourtSZN.audio.playClick();
+        if (!career.tournamentProgress || !career.tournamentProgress.active) {
+          CourtSZN.state.startTournament(career, career.tier);
+        }
+        const tp = career.tournamentProgress;
+        const tier = CourtSZN.data.TIERS[tp.tier] || CourtSZN.data.TIERS[0];
+        const rival = CourtSZN.data.findRivalById
+          ? CourtSZN.data.findRivalById(tp.opponents[tp.round], tp.tier)
+          : CourtSZN.data.RIVALS[0];
+        launchMatch({
+          mode: 'match',
+          rival,
+          surfaceId: tp.customSurface || tier.surface,
+          gamesToWin: tp.round === 2 ? Math.max(3, tier.gamesToWin) : 3,
+          isTournament: true,
+          tournamentRound: tp.round,
+          quick: false,
+        });
+      };
+    }
 
-    // Play 2v2 Doubles Match
-    $('btn-play-doubles').onclick = () => {
-      CourtSZN.audio.playClick();
-      const tier = CourtSZN.data.TIERS[career.tier] || CourtSZN.data.TIERS[0];
-      const rival = CourtSZN.state.pickNextExhibitionRival(career);
-      launchMatch({
-        mode: 'match',
-        isDoubles: true,
-        rival,
-        surfaceId: rival.surface || tier.surface,
-        gamesToWin: tier.gamesToWin,
-        isTournament: false,
-        quick: false,
-      });
-    };
+    if ($('btn-play-doubles')) {
+      $('btn-play-doubles').onclick = () => {
+        CourtSZN.audio.playClick();
+        const tier = CourtSZN.data.TIERS[career.tier] || CourtSZN.data.TIERS[0];
+        const rival = CourtSZN.state.pickNextExhibitionRival(career);
+        launchMatch({
+          mode: 'match',
+          isDoubles: true,
+          rival,
+          surfaceId: rival.surface || tier.surface,
+          gamesToWin: tier.gamesToWin,
+          isTournament: false,
+          quick: false,
+        });
+      };
+    }
 
-    // Play Drill
-    $('btn-play-drill').onclick = () => {
-      CourtSZN.audio.playClick();
-      const tier = CourtSZN.data.TIERS[career.tier] || CourtSZN.data.TIERS[0];
-      launchMatch({
-        mode: 'drill',
-        rival: CourtSZN.data.RIVALS[0],
-        surfaceId: tier.surface,
-        quick: false,
-      });
-    };
+    if ($('btn-play-drill')) {
+      $('btn-play-drill').onclick = () => {
+        CourtSZN.audio.playClick();
+        const tier = CourtSZN.data.TIERS[career.tier] || CourtSZN.data.TIERS[0];
+        launchMatch({
+          mode: 'drill',
+          rival: CourtSZN.data.RIVALS[0],
+          surfaceId: tier.surface,
+          quick: false,
+        });
+      };
+    }
 
     // Pause / Result controls
     $('btn-match-pause').onclick = () => engine && engine.togglePause();

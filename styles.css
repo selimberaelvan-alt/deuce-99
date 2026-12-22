@@ -184,7 +184,209 @@ body {
   background: rgba(15, 23, 42, 0.7);
 }
 
-/* ==================== TITLE SCREEN (MOBILE-FIRST HERO) ==================== */
+/* ==================== FULLSCREEN LIVE 3D MAIN MENU (DEUCE v3.0) ==================== */
+.title-screen-v3 {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 20px;
+}
+
+.title-screen-v3 #title-hero-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  object-fit: cover;
+  filter: brightness(0.55) saturate(1.15);
+  z-index: 0;
+}
+
+.title-v3-scrim {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(115deg, rgba(6, 11, 24, 0.88) 0%, rgba(8, 15, 32, 0.55) 55%, rgba(6, 11, 24, 0.82) 100%);
+  z-index: 1;
+}
+
+.title-v3-layout {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 960px;
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  align-items: center;
+  gap: 26px;
+}
+
+@media (max-width: 780px) {
+  .title-v3-layout {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}
+
+.title-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.title-app-icon {
+  width: 84px;
+  height: 84px;
+  border-radius: 18px;
+  border: 3px solid var(--gold);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+}
+
+.title-v3-tagline {
+  color: #cbd5e1;
+  font-size: 15px;
+  line-height: 1.45;
+  margin-top: 12px;
+  max-width: 440px;
+}
+
+.title-career-card {
+  margin-top: 14px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 2px solid var(--green-bright);
+  border-radius: 10px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+.title-v3-right {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.menu-tile-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.menu-tile {
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  padding: 15px 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  text-align: left;
+  color: #ffffff;
+  font-family: var(--font-ui);
+  box-shadow: 0 6px 0 #020617, 0 10px 24px rgba(0, 0, 0, 0.4);
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+
+.menu-tile:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.1);
+}
+
+.menu-tile:active {
+  transform: translateY(2px);
+}
+
+.menu-tile .tile-icon {
+  font-size: 28px;
+  line-height: 1;
+}
+
+.menu-tile .tile-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.menu-tile .tile-text strong {
+  font-size: 16px;
+  letter-spacing: 0.6px;
+}
+
+.menu-tile .tile-text span {
+  font-size: 12px;
+  opacity: 0.86;
+  margin-top: 2px;
+}
+
+.menu-tile .tile-arrow {
+  font-size: 18px;
+  opacity: 0.8;
+}
+
+.tile-primary { background: linear-gradient(135deg, #16a34a, #15803d); }
+.tile-gold { background: linear-gradient(135deg, #eab308, #b45309); color: #1c1917; }
+.tile-blue { background: linear-gradient(135deg, #0284c7, #1d4ed8); }
+.tile-purple { background: linear-gradient(135deg, #9333ea, #6b21a8); }
+
+/* Seasonal Calendar Events Grid */
+.cal-week-strip {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.cal-dot {
+  flex: 1;
+  min-width: 24px;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 2px;
+  border-radius: 4px;
+  background: #091022;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.cal-dot.done { background: rgba(34, 197, 94, 0.18); border-color: var(--green); color: var(--green-bright); }
+.cal-dot.now { background: var(--gold); border-color: #020617; color: #1c1917; }
+.cal-dot.slam { border-color: rgba(250, 204, 21, 0.55); }
+
+.calendar-events-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.event-card {
+  background: var(--bg-card-2);
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.event-card.locked {
+  opacity: 0.58;
+}
+
+.week-extras-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+/* ==================== TITLE SCREEN (LEGACY FALLBACK) ==================== */
 .title-screen {
   min-height: calc(100vh - 36px);
   display: flex;
@@ -1741,4 +1943,63 @@ body.mobile-native .title-meta-row {
   background: rgba(153, 27, 27, 0.85);
   border-color: var(--red);
   color: #ffffff;
+}
+
+/* ==================== SEASONAL CALENDAR POLISH ==================== */
+.cal-week-strip {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.cal-week-dot {
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  background: #0b1224;
+  border: 2px solid var(--border);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.cal-week-dot.slam {
+  border-color: rgba(250, 204, 21, 0.5);
+  color: var(--gold);
+}
+
+.cal-week-dot.done {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(74, 222, 128, 0.45);
+  color: var(--green-bright);
+}
+
+.cal-week-dot.current {
+  background: var(--green);
+  border-color: #020617;
+  color: #052e16;
+  box-shadow: 0 0 12px rgba(74, 222, 128, 0.45);
+  transform: translateY(-1px);
+}
+
+.active-tourn-card {
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.12), rgba(15, 23, 42, 0.92));
+  border: 2px solid var(--gold);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.extra-card {
+  background: #0c1428;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
 }

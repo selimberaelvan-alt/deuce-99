@@ -1,4 +1,4 @@
-name: Build DEUCE 99 Android APK
+name: Build DEUCE Android APK
 
 on:
   push:
@@ -34,7 +34,7 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Apply custom DEUCE 99 Android app icon & native fullscreen landscape mode
+      - name: Apply custom DEUCE Android app icon & native fullscreen landscape mode
         run: |
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
           for d in android/app/src/main/res/mipmap-*dpi; do
@@ -49,8 +49,8 @@ jobs:
           sed -i 's/android:launchMode="singleTask"/android:launchMode="singleTask" android:screenOrientation="sensorLandscape"/' android/app/src/main/AndroidManifest.xml
 
           # Enable true Android Immersive Fullscreen (hides status bar & nav bar like a Play Store game!)
-          cat << 'EOF' > android/app/src/main/java/com/deuce99/tennis/MainActivity.java
-          package com.deuce99.tennis;
+          cat << 'EOF' > android/app/src/main/java/com/deuce/tennis/MainActivity.java
+          package com.deuce.tennis;
 
           import android.os.Bundle;
           import android.view.View;
@@ -93,8 +93,8 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload DEUCE 99 APK Artifact
+      - name: Upload DEUCE APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DEUCE99-Android-APK
+          name: DEUCE-Android-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk

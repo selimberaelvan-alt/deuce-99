@@ -99,12 +99,12 @@
     p(9, 17 + bob, 2, 2, '#ffffff');
     p(21, 17 + bob, 2, 2, '#ffffff');
 
-    // Back jersey number on near player (like "23" in BallSZN!)
+    // Back jersey number on near player
     if (!isOpponent) {
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 6px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(String(jerseyNum || '99'), 16, 24 + bob);
+      ctx.fillText(String(jerseyNum || '01'), 16, 24 + bob);
     } else {
       // Front chest stripe on opponent
       p(10, 20 + bob, 12, 2, 'rgba(255,255,255,0.35)');
@@ -743,7 +743,7 @@
       this._buildBallSZNStadium(surface);
 
       // 6. Crisp Chibi BallSZN Pixel-Art Player Billboards (scaled authentically to court size!)
-      this.playerTextures = createPlayerSpriteSet(playerCfg.appearance, playerCfg.racketColor, playerCfg.shoeColor, false, '99');
+      this.playerTextures = createPlayerSpriteSet(playerCfg.appearance, playerCfg.racketColor, playerCfg.shoeColor, false, '01');
       this.playerSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.playerTextures.idle1, transparent: true }));
       this.playerSprite.scale.set(2.05, 2.42, 1);
       this.playerShadow = new THREE.Mesh(
@@ -827,7 +827,7 @@
       backWall.position.set(0, 1.0, -19.2);
       this.stadiumGroup.add(backWall);
 
-      const sp1 = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 1.3), new THREE.MeshBasicMaterial({ map: makeBannerTexture('DEUCE 99', '#0f172a', accentHex) }));
+      const sp1 = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 1.3), new THREE.MeshBasicMaterial({ map: makeBannerTexture('DEUCE TOUR', '#0f172a', accentHex) }));
       sp1.position.set(-6.9, 1.0, -18.75);
       const sp2 = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 1.3), new THREE.MeshBasicMaterial({ map: makeBannerTexture(isGrass ? 'GRAND SLAM' : isClay ? 'PARIS CLAY' : 'PRO TOUR', '#0f172a', '#4ade80') }));
       sp2.position.set(6.9, 1.0, -18.75);
@@ -976,11 +976,12 @@
       ctx.fillStyle = flash ? '#4ade80' : '#facc15';
       ctx.font = 'bold 20px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(scoreInfo.ledFlash || 'DEUCE 99 LIVE', 128, 34);
+      ctx.fillText(scoreInfo.ledFlash || 'DEUCE LIVE', 128, 34);
 
       ctx.fillStyle = '#f8fafc';
       ctx.font = 'bold 28px monospace';
-      ctx.fillText(`${scoreInfo.pGames}-${scoreInfo.oGames}  (${scoreInfo.pPts}:${scoreInfo.oPts})`, 128, 74);
+      const line2 = scoreInfo.drillText || `${scoreInfo.pGames}-${scoreInfo.oGames}  (${scoreInfo.pPts}:${scoreInfo.oPts})`;
+      ctx.fillText(line2, 128, 74);
       this.jumboTex.needsUpdate = true;
     }
 
@@ -1063,12 +1064,12 @@
 
       this._syncViewport();
 
-      // Dynamic 3D Camera with 3 selectable presets (TV / Behind / Top)
+      // Dynamic 3D Camera with 3 clearly distinct, zero-clipping presets (TV / Behind / Top)
       const isServeZoom = phase === 'serve_prep';
       const presets = {
         tv: {
-          y: isServeZoom ? 11.0 : 11.8,
-          z: isServeZoom ? 23.4 : 24.4,
+          y: isServeZoom ? 11.2 : 12.0,
+          z: isServeZoom ? 23.8 : 24.8,
           lookY: 0.4,
           lookZ: 0.5,
           fov: 44,
@@ -1076,22 +1077,22 @@
           maxX: 3.2,
         },
         behind: {
-          y: isServeZoom ? 6.8 : 7.4,
-          z: isServeZoom ? 20.6 : 21.8,
-          lookY: 1.05,
-          lookZ: -2.2,
-          fov: 50,
-          follow: 0.54,
-          maxX: 4.5,
+          y: isServeZoom ? 5.6 : 6.2,
+          z: isServeZoom ? 21.8 : 22.8,
+          lookY: 1.3,
+          lookZ: -3.2,
+          fov: 54,
+          follow: 0.62,
+          maxX: 4.8,
         },
         top: {
-          y: isServeZoom ? 16.4 : 17.4,
-          z: isServeZoom ? 21.6 : 22.8,
+          y: isServeZoom ? 22.8 : 23.8,
+          z: isServeZoom ? 24.0 : 25.0,
           lookY: 0.0,
-          lookZ: 0.0,
-          fov: 42,
-          follow: 0.25,
-          maxX: 2.4,
+          lookZ: 2.2,
+          fov: 46,
+          follow: 0.22,
+          maxX: 2.2,
         },
       };
       const cp = presets[this.cameraMode] || presets.tv;

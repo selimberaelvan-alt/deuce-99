@@ -1,6 +1,6 @@
 {
-  "appId": "com.deuce99.tennis",
-  "appName": "DEUCE 99",
+  "appId": "com.deuce.tennis",
+  "appName": "DEUCE",
   "webDir": "www",
   "bundledWebRuntime": false,
   "android": {

@@ -20,27 +20,27 @@
     ['Rafa Nadel', 'ES', 95, 'Toprak Kralı', 'clay', '#c68652', '#1b1b22', '#f97316', '#ffffff', '#facc15'],
     ['Pete Sampr', 'US', 94, 'Servis-Vole Efsanesi', 'grass', '#e5b288', '#1b1b22', '#f8fafc', 'none', '#cbd5e1'],
     ['Andre Agas', 'US', 93, 'Return Ustası', 'hard', '#f7d1b0', '#b87a2e', '#ec4899', '#facc15', '#38bdf8'],
-    ['Bjorn Bor', 'CH', 93, 'Buz Adam', 'clay', '#f7d1b0', '#b87a2e', '#f8fafc', '#ef4444', '#facc15'],
-    ['Danil Medev', 'RS', 92, 'Ahtapot Savunma', 'hard', '#f7d1b0', '#4a2c18', '#f8fafc', 'none', '#e2e8f0'],
-    ['Aleks Zver', 'CH', 91, 'Çift El Backhand', 'hard', '#f7d1b0', '#b87a2e', '#1e293b', '#38bdf8', '#38bdf8'],
-    ['Andy Mari', 'US', 90, 'Taktik Dehası', 'grass', '#f7d1b0', '#4a2c18', '#3b82f6', 'none', '#38bdf8'],
+    ['Bjorn Bor', 'SE', 93, 'Buz Adam', 'clay', '#f7d1b0', '#b87a2e', '#f8fafc', '#ef4444', '#facc15'],
+    ['Danil Medev', 'RU', 92, 'Ahtapot Savunma', 'hard', '#f7d1b0', '#4a2c18', '#f8fafc', 'none', '#e2e8f0'],
+    ['Aleks Zver', 'DE', 91, 'Çift El Backhand', 'hard', '#f7d1b0', '#b87a2e', '#1e293b', '#38bdf8', '#38bdf8'],
+    ['Andy Mari', 'GB', 90, 'Taktik Dehası', 'grass', '#f7d1b0', '#4a2c18', '#3b82f6', 'none', '#38bdf8'],
     ['Stan Vavri', 'CH', 89, 'Tek El Füze', 'clay', '#f7d1b0', '#4a2c18', '#ef4444', 'none', '#ef4444'],
     ['Taylor Friz', 'US', 89, 'Ağır Servis', 'hard', '#f7d1b0', '#4a2c18', '#f8fafc', '#3b82f6', '#38bdf8'],
-    ['Stef Tsitsi', 'IT', 88, 'Tek El Maestro', 'clay', '#e5b288', '#4a2c18', '#3b82f6', '#ffffff', '#38bdf8'],
-    ['Andrey Rubel', 'RS', 88, 'Bomba Forehand', 'hard', '#f7d1b0', '#d9483b', '#f97316', 'none', '#f97316'],
-    ['Casper Rud', 'FR', 87, 'Ağır Topspin', 'clay', '#f7d1b0', '#b87a2e', '#22c55e', '#ffffff', '#facc15'],
-    ['Grigor Dimitro', 'RS', 86, 'Zarif Tek El', 'grass', '#e5b288', '#4a2c18', '#a855f7', 'none', '#a855f7'],
-    ['Alex DeMino', 'US', 86, 'Süper Hız', 'hard', '#f7d1b0', '#4a2c18', '#22c55e', '#facc15', '#22c55e'],
+    ['Stef Tsitsi', 'GR', 88, 'Tek El Maestro', 'clay', '#e5b288', '#4a2c18', '#3b82f6', '#ffffff', '#38bdf8'],
+    ['Andrey Rubel', 'RU', 88, 'Bomba Forehand', 'hard', '#f7d1b0', '#d9483b', '#f97316', 'none', '#f97316'],
+    ['Casper Rud', 'NO', 87, 'Ağır Topspin', 'clay', '#f7d1b0', '#b87a2e', '#22c55e', '#ffffff', '#facc15'],
+    ['Grigor Dimitro', 'BG', 86, 'Zarif Tek El', 'grass', '#e5b288', '#4a2c18', '#a855f7', 'none', '#a855f7'],
+    ['Alex DeMino', 'AU', 86, 'Süper Hız', 'hard', '#f7d1b0', '#4a2c18', '#22c55e', '#facc15', '#22c55e'],
     ['Tommy Pol', 'US', 85, 'Atletik Komple', 'hard', '#f7d1b0', '#b87a2e', '#3b82f6', '#ffffff', '#38bdf8'],
-    ['Hubert Hurkaç', 'RS', 85, 'Dev Servis', 'grass', '#f7d1b0', '#b87a2e', '#f8fafc', 'none', '#cbd5e1'],
+    ['Hubert Hurkaç', 'PL', 85, 'Dev Servis', 'grass', '#f7d1b0', '#b87a2e', '#f8fafc', 'none', '#cbd5e1'],
     ['Ben Şelton', 'US', 84, 'Solak Roket Servis', 'hard', '#8d5524', '#1b1b22', '#a855f7', 'none', '#a855f7'],
-    ['Nik Kiryos', 'US', 84, 'Şovmen & Ace', 'grass', '#c68652', '#1b1b22', '#14b8a6', '#facc15', '#22c55e'],
-    ['Holger Run', 'FR', 83, 'Agresif Genç', 'clay', '#f7d1b0', '#b87a2e', '#ef4444', '#ffffff', '#38bdf8'],
+    ['Nik Kiryos', 'AU', 84, 'Şovmen & Ace', 'grass', '#c68652', '#1b1b22', '#14b8a6', '#facc15', '#22c55e'],
+    ['Holger Run', 'DK', 83, 'Agresif Genç', 'clay', '#f7d1b0', '#b87a2e', '#ef4444', '#ffffff', '#38bdf8'],
     ['Fransis Tiaf', 'US', 82, 'Büyük Maç Oyuncusu', 'hard', '#5c3317', '#1b1b22', '#ec4899', '#ffffff', '#facc15'],
-    ['Felix Oje', 'FR', 82, 'Patlayıcı Güç', 'hard', '#8d5524', '#1b1b22', '#3b82f6', 'none', '#38bdf8'],
+    ['Felix Oje', 'CA', 82, 'Patlayıcı Güç', 'hard', '#8d5524', '#1b1b22', '#3b82f6', 'none', '#38bdf8'],
     ['Lorenzo Museti', 'IT', 81, 'Tek El Sanatçı', 'clay', '#e5b288', '#4a2c18', '#14b8a6', 'none', '#14b8a6'],
     ['Mateo Beret', 'IT', 80, 'Çekiç Forehand', 'grass', '#e5b288', '#1b1b22', '#f8fafc', '#22c55e', '#ef4444'],
-    ['Jack Dreypr', 'US', 80, 'Solak Baskı', 'hard', '#f7d1b0', '#b87a2e', '#22c55e', 'none', '#22c55e'],
+    ['Jack Dreypr', 'GB', 80, 'Solak Baskı', 'hard', '#f7d1b0', '#b87a2e', '#22c55e', 'none', '#22c55e'],
     ['Ugo Umber', 'FR', 79, 'Hızlı Solak', 'hard', '#f7d1b0', '#4a2c18', '#3b82f6', '#ffffff', '#38bdf8'],
     ['Kenji Nişi', 'JP', 78, 'Hızlı Kontracı', 'hard', '#f7d1b0', '#1b1b22', '#f8fafc', '#ef4444', '#f43f5e'],
   ];
@@ -187,6 +187,12 @@
     CourtSZN.data.RIVALS = MEN_RIVALS; // Default tour list
     CourtSZN.data.ALL_RIVALS = ALL_RIVALS;
     CourtSZN.data.getTourRivals = (gender) => (gender === 'female' ? WOMEN_RIVALS : MEN_RIVALS);
-    CourtSZN.data.findRivalById = (id) => ALL_RIVALS.find((r) => r.id === id) || MEN_RIVALS[0];
+    CourtSZN.data.findRivalById = (id, fallbackTier = 0) => {
+      const found = ALL_RIVALS.find((r) => r.id === id);
+      if (found) return found;
+      // Safe fallback matching player's tier instead of dropping #1 Nole Kovaç on Tier 0 rookies!
+      const tierPool = MEN_RIVALS.filter((r) => r.tier === fallbackTier);
+      return tierPool[tierPool.length - 1] || MEN_RIVALS[MEN_RIVALS.length - 1];
+    };
   }
 })(window);

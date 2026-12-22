@@ -1,4 +1,4 @@
-// CourtSZN — MyCareer State, OVR Calculator, Persistence & Progression
+// DEUCE — MyCareer State, ATP/WTA 12-Week Calendar, Entry Rules, H2H, SP Camp & Season End
 (function (global) {
   'use strict';
 
@@ -40,11 +40,19 @@
 
   function getUpgradeCost(currentVal) {
     if (currentVal >= 99) return null;
-    // Smooth BallSZN-like scaling: cheap early (50-65), rewarding late (85-99)
     const delta = Math.max(0, currentVal - 48);
-    const sp = Math.round(8 + delta * 1.45 + (delta > 30 ? (delta - 30) * 1.8 : 0));
-    const coins = Math.round(30 + delta * 6.5 + (delta > 30 ? (delta - 30) * 10 : 0));
+    // Balanced SP curve so 1-2 seasons smoothly carry you from 55 -> 85+ OVR
+    const sp = Math.round(7 + delta * 1.18 + (delta > 32 ? (delta - 32) * 1.3 : 0));
+    const coins = Math.round(28 + delta * 6.0 + (delta > 32 ? (delta - 32) * 8 : 0));
     return { sp, coins };
+  }
+
+  function ensureCareerFields(c) {
+    if (!c.h2h) c.h2h = {};
+    if (!c.seasonStats) c.seasonStats = { wins: 0, losses: 0, titles: 0, startRank: c.rank || 500 };
+    if (typeof c.trainedThisWeek !== 'boolean') c.trainedThisWeek = false;
+    if (!c.doublesInviteWeek) c.doublesInviteWeek = 0;
+    return c;
   }
 
   function createCareer({ name, flag, gender, archetypeId, skin, hair, shirt, headband }) {
@@ -67,8 +75,8 @@
       ownedRackets: ['wood'],
       equippedShoe: 'basic',
       ownedShoes: ['basic'],
-      coins: 120,
-      sp: 25,
+      coins: 150,
+      sp: 35,
       rank: 500,
       tier: 0,
       season: 1,
@@ -79,6 +87,10 @@
       bestStreak: 0,
       trophies: [],
       badges: [],
+      h2h: {},
+      trainedThisWeek: false,
+      seasonStats: { wins: 0, losses: 0, titles: 0, startRank: 500 },
+      pendingSeasonSummary: null,
       totals: {
         aces: 0,
         winners: 0,
@@ -89,12 +101,19 @@
       tournamentProgress: {
         active: false,
         tier: 0,
-        round: 0, // 0 = QF, 1 = SF, 2 = Final
+        round: 0,
+        totalRounds: 3,
         opponents: [],
+        eventId: null,
+        customName: null,
+        customSurface: null,
+        isQualifying: false,
+        gamesToWin: 3,
+        setsToWin: 1,
       },
       news: [
-        'Mahalle kortunda yeni bir yetenek konuşuluyor! Kariyerin başlıyor.',
-        'İPUCU: Yeşil zamanlama (Perfect) ile A+ notu alıp 2 kat SP & Coin kazan!',
+        'DEUCE Turu başlıyor! Ocak takviminden ilk turnuvanı seç ve dünya sıralamasında yüksel.',
+        'İPUCU: Sıralaman yükseldikçe ATP 250, 500, Masters 1000 ve Grand Slam ana tabloları açılır!',
       ],
     };
     saveCareer(career);
@@ -107,7 +126,7 @@
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (!parsed || !parsed.stats) return null;
-      return parsed;
+      return ensureCareerFields(parsed);
     } catch {
       return null;
     }
@@ -116,15 +135,88 @@
   function saveCareer(career) {
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(career));
-    } catch {
-      // Ignore storage quota errors
-    }
+    } catch {}
   }
 
   function deleteCareer() {
     try {
       localStorage.removeItem(SAVE_KEY);
     } catch {}
+  }
+
+  function getCurrentCalendarWeek(career) {
+    const cal = CourtSZN.data.SEASON_CALENDAR || [];
+    const idx = Math.max(0, Math.min(cal.length - 1, (career.week || 1) - 1));
+    return cal[idx] || cal[0];
+  }
+
+  function getTournamentEntryStatus(career, ev) {
+    if (career.rank <= ev.directRank) {
+      return { status: 'direct', label: 'ANA TABLO', color: '#4ade80', rounds: 3 };
+    }
+    if (ev.qualRank && career.rank <= ev.qualRank) {
+      return { status: 'qualifying', label: 'ELEME TURU', color: '#facc15', rounds: 4 };
+    }
+    return { status: 'locked', label: `İlk #${ev.qualRank || ev.directRank} Gerekir`, color: '#94a3b8', rounds: 0 };
+  }
+
+  function startCalendarEvent(career, ev) {
+    const entry = getTournamentEntryStatus(career, ev);
+    if (entry.status === 'locked') return null;
+
+    const tourList = CourtSZN.data.getTourRivals ? CourtSZN.data.getTourRivals(career.gender) : CourtSZN.data.RIVALS;
+    const pool = tourList.filter((r) => r.tier === ev.tier);
+    const fallbackPool = pool.length >= 3 ? pool : tourList;
+    const sorted = [...fallbackPool].sort((a, b) => a.ovr - b.ovr);
+
+    const pickAt = (frac) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor((sorted.length - 1) * frac)))].id;
+    const opponents =
+      entry.status === 'qualifying'
+        ? [pickAt(0.05), pickAt(0.35), pickAt(0.68), pickAt(0.95)] // Eleme -> QF -> SF -> Final
+        : [pickAt(0.20), pickAt(0.60), pickAt(0.95)]; // QF -> SF -> Final
+
+    career.tournamentProgress = {
+      active: true,
+      eventId: ev.id,
+      tier: ev.tier,
+      cat: ev.cat,
+      round: 0,
+      totalRounds: opponents.length,
+      isQualifying: entry.status === 'qualifying',
+      opponents,
+      customName: ev.name,
+      customSurface: ev.surface,
+      gamesToWin: ev.gamesToWin || 3,
+      setsToWin: ev.setsToWin || 1,
+      rewardCoins: ev.coins,
+      rewardSp: ev.sp,
+      pts: ev.pts,
+      isSlam: !!ev.isSlam,
+    };
+    saveCareer(career);
+    return career.tournamentProgress;
+  }
+
+  function getWeeklyDoublesInvite(career) {
+    // Organic partner invite on weeks 1, 3, 5, 7, 9, 11!
+    if ((career.week || 1) % 2 === 0) return null;
+    const tourList = CourtSZN.data.getTourRivals ? CourtSZN.data.getTourRivals(career.gender) : CourtSZN.data.RIVALS;
+    const eff = calcEffectiveStats(career);
+    const ovr = calcOvr(eff);
+    const sorted = [...tourList].sort((a, b) => Math.abs(a.ovr - ovr) - Math.abs(b.ovr - ovr));
+    const partner = sorted[(career.week + career.season) % Math.min(6, sorted.length)] || sorted[0];
+    const rival = sorted[(career.week + 2) % Math.min(8, sorted.length)] || sorted[1] || sorted[0];
+    return { partner, rival };
+  }
+
+  function buySpCamp(career, coinCost, spGain) {
+    if (career.coins < coinCost) return false;
+    career.coins -= coinCost;
+    career.sp += spGain;
+    career.news.unshift(`🏋️ Özel Antrenman Kampı tamamlandı! +${spGain} SP kazandın.`);
+    career.news = career.news.slice(0, 8);
+    saveCareer(career);
+    return true;
   }
 
   function checkAndAwardBadges(career) {
@@ -145,40 +237,18 @@
     if (career.totals.aPlusGames >= 1) grant('grade_aplus');
     if (career.bestStreak >= 5) grant('streak_5');
     if (ovr >= 80) grant('ovr_80');
-    if (career.trophies.some((t) => t.tier === 4)) grant('slam_champ');
+    if (career.trophies.some((t) => t.tier === 4 || t.isSlam)) grant('slam_champ');
     if (career.rank <= 1) grant('world_no1');
     return newlyEarned;
-  }
-
-  function startTournament(career, tierId, slamId = null) {
-    const tourList = CourtSZN.data.getTourRivals ? CourtSZN.data.getTourRivals(career.gender) : CourtSZN.data.RIVALS;
-    const pool = tourList.filter((r) => r.tier === tierId);
-    const sorted = [...pool].sort((a, b) => a.ovr - b.ovr);
-    const opponents = [
-      sorted[0]?.id || tourList[0].id,
-      sorted[Math.min(Math.floor(sorted.length / 2), sorted.length - 1)]?.id || tourList[0].id,
-      sorted[sorted.length - 1]?.id || tourList[0].id,
-    ];
-    const slam = slamId ? CourtSZN.data.GRAND_SLAMS.find((g) => g.id === slamId) : null;
-    career.tournamentProgress = {
-      active: true,
-      tier: tierId,
-      round: 0,
-      opponents,
-      slamId: slam ? slam.id : null,
-      customName: slam ? slam.name : null,
-      customSurface: slam ? slam.surface : null,
-    };
-    saveCareer(career);
-    return career.tournamentProgress;
   }
 
   function getWorldLeaderboard(career) {
     const eff = calcEffectiveStats(career);
     const ovr = calcOvr(eff);
     const tourList = CourtSZN.data.getTourRivals ? CourtSZN.data.getTourRivals(career.gender) : CourtSZN.data.RIVALS;
+    // Shift NPC ranks down by 1 when player enters Top 100 so NO two players share the same rank number!
     const list = tourList.map((r) => ({
-      rank: r.rank,
+      rank: career.rank <= 100 && r.rank >= career.rank ? r.rank + 1 : r.rank,
       name: r.name,
       flag: r.flag,
       ovr: r.ovr,
@@ -197,33 +267,81 @@
     return list;
   }
 
-  function pickNextExhibitionRival(career) {
-    const tourList = CourtSZN.data.getTourRivals ? CourtSZN.data.getTourRivals(career.gender) : CourtSZN.data.RIVALS;
-    const pool = tourList.filter((r) => r.tier === career.tier);
-    if (!pool.length) return tourList[0];
-    const eff = calcEffectiveStats(career);
-    const ovr = calcOvr(eff);
-    const sorted = [...pool].sort((a, b) => Math.abs(a.ovr - ovr) - Math.abs(b.ovr - ovr));
-    const top = sorted.slice(0, Math.min(5, sorted.length));
-    return top[Math.floor(Math.random() * top.length)];
+  function advanceCalendarWeek(career) {
+    career.trainedThisWeek = false;
+    career.week += 1;
+    let seasonSummary = null;
+    if (career.week > 12) {
+      // End of Season! Build Season Summary & Year-End Award
+      const startRank = career.seasonStats.startRank || 500;
+      const climb = Math.max(0, startRank - career.rank);
+      const award =
+        career.rank <= 1
+          ? '👑 Yılın Dünya 1 Numarası!'
+          : career.seasonStats.titles >= 3
+          ? '🏆 Yılın Şampiyonu!'
+          : climb >= 120
+          ? '🚀 En Çok Gelişen Oyuncu!'
+          : career.season === 1
+          ? '⭐ Yılın Çaylağı!'
+          : '🎾 İstikrarlı Tur Oyuncusu';
+      const bonusCoins = 300 + (career.rank <= 10 ? 800 : career.rank <= 50 ? 450 : 150);
+      const bonusSp = 45 + (career.rank <= 10 ? 90 : career.rank <= 50 ? 55 : 25);
+
+      career.coins += bonusCoins;
+      career.sp += bonusSp;
+
+      seasonSummary = {
+        season: career.season,
+        endRank: career.rank,
+        rankGain: climb,
+        wins: career.seasonStats.wins,
+        losses: career.seasonStats.losses,
+        titles: career.seasonStats.titles,
+        award,
+        bonusCoins,
+        bonusSp,
+      };
+      career.pendingSeasonSummary = seasonSummary;
+      career.season += 1;
+      career.week = 1;
+      career.seasonStats = { wins: 0, losses: 0, titles: 0, startRank: career.rank };
+      career.news.unshift(`🎉 SEZON ${seasonSummary.season} BİTTİ! ${award} (Yıl Sonu: #${career.rank})`);
+    }
+    return seasonSummary;
   }
 
   function applyMatchResult(career, result) {
-    // result: { won, rival, surface, isTournament, tournamentRound, grade, gradeMult, stats: { aces, winners, perfects } }
+    ensureCareerFields(career);
+    const tp = career.tournamentProgress;
     const tierInfo = CourtSZN.data.TIERS[result.rival.tier] || CourtSZN.data.TIERS[0];
-    const baseCoins = result.won ? tierInfo.rewardCoins : Math.round(tierInfo.rewardCoins * 0.42);
-    const baseSp = result.won ? tierInfo.rewardSp : Math.round(tierInfo.rewardSp * 0.48);
 
-    const tournBonus = result.isTournament ? 1.25 + (result.tournamentRound || 0) * 0.2 : 1.0;
-    const earnedCoins = Math.round(baseCoins * result.gradeMult * tournBonus);
-    const earnedSp = Math.round(baseSp * result.gradeMult * tournBonus);
+    const evCoins = (result.isTournament && tp && tp.rewardCoins) ? tp.rewardCoins : tierInfo.rewardCoins;
+    const evSp = (result.isTournament && tp && tp.rewardSp) ? tp.rewardSp : tierInfo.rewardSp;
+
+    const baseCoins = result.won ? Math.round(evCoins * 0.52) : Math.round(evCoins * 0.25);
+    const baseSp = result.won ? Math.round(evSp * 0.65) : Math.round(evSp * 0.35);
+    const roundMult = result.isTournament ? 1.0 + (result.tournamentRound || 0) * 0.22 : 1.0;
+
+    let earnedCoins = Math.round(baseCoins * result.gradeMult * roundMult);
+    let earnedSp = Math.round(baseSp * result.gradeMult * roundMult);
+
+    // Check Match Objective completion!
+    let objectiveBonus = null;
+    if (result.objective && result.objective.check && result.objective.check(result.stats)) {
+      earnedCoins += result.objective.rewardCoins;
+      earnedSp += result.objective.rewardSp;
+      objectiveBonus = result.objective;
+    }
 
     career.coins += earnedCoins;
     career.sp += earnedSp;
-    career.week += 1;
-    if (career.week > 12) {
-      career.week = 1;
-      career.season += 1;
+
+    // Update Head-to-Head (H2H) record!
+    if (result.rival && result.rival.id) {
+      if (!career.h2h[result.rival.id]) career.h2h[result.rival.id] = { w: 0, l: 0 };
+      if (result.won) career.h2h[result.rival.id].w += 1;
+      else career.h2h[result.rival.id].l += 1;
     }
 
     career.totals.aces += result.stats.aces || 0;
@@ -234,68 +352,70 @@
     let rankDelta = 0;
     let wonTrophy = null;
     let promotedTier = null;
+    let seasonSummary = null;
 
     if (result.won) {
       career.wins += 1;
+      career.seasonStats.wins += 1;
       career.winStreak += 1;
       career.bestStreak = Math.max(career.bestStreak, career.winStreak);
       if (result.surface === 'clay') career.totals.clayWins += 1;
 
-      // Climb ranking cleanly toward tier target
       const prevRank = career.rank;
-      const climb = Math.max(2, Math.round((career.rank - Math.max(1, tierInfo.targetRank - 10)) * 0.28 + (result.isTournament ? 12 : 6)));
+      const ptsWeight = result.isTournament && tp && tp.pts ? Math.min(2.2, 0.7 + tp.pts / 700) : 0.75;
+      const climb = Math.max(2, Math.round((career.rank * 0.12 + 8) * ptsWeight));
       career.rank = Math.max(1, career.rank - climb);
-      if (result.rival.tier === 4 && result.isTournament && result.tournamentRound === 2) {
+      if (result.isTournament && tp && tp.isSlam && tp.round >= (tp.totalRounds || 3) - 1 && career.rank <= 6) {
         career.rank = 1;
       }
       rankDelta = prevRank - career.rank;
 
-      // Advance tournament
-      if (result.isTournament && career.tournamentProgress.active) {
-        if (career.tournamentProgress.round < 2) {
-          career.tournamentProgress.round += 1;
+      // Advance Tournament Round or finish week!
+      if (result.isTournament && tp && tp.active) {
+        const lastRound = (tp.totalRounds || 3) - 1;
+        if (tp.round < lastRound) {
+          tp.round += 1;
+          career.news.unshift(`✅ ${tp.customName}: ${result.rival.name} elendi! Sıradaki tur başlıyor.`);
         } else {
-          // Won Championship!
-          const tData = CourtSZN.data.TIERS[career.tournamentProgress.tier];
-          const trophyTitle = career.tournamentProgress.customName || tData.tournamentName;
+          // Championship Trophy!
+          const trophyTitle = tp.customName || tierInfo.tournamentName;
           wonTrophy = {
             name: trophyTitle,
-            tier: tData.id,
+            tier: tp.tier,
+            isSlam: !!tp.isSlam,
             season: career.season,
           };
           career.trophies.push(wonTrophy);
-          career.coins += Math.round(tData.rewardCoins * 0.8);
-          career.sp += Math.round(tData.rewardSp * 0.6);
-          career.tournamentProgress.active = false;
+          career.seasonStats.titles += 1;
+          career.coins += Math.round(evCoins * 0.75);
+          career.sp += Math.round(evSp * 0.65);
+          tp.active = false;
           career.news.unshift(`🏆 ŞAMPİYON! ${career.name}, ${trophyTitle} kupasını kaldırdı!`);
-
-          // Unlock next tier if currently on this tier
-          if (career.tier === tData.id && career.tier < CourtSZN.data.TIERS.length - 1) {
-            career.tier += 1;
-            promotedTier = CourtSZN.data.TIERS[career.tier];
-            career.news.unshift(`🚀 TERFİ! ${promotedTier.name} seviyesine yükseldin!`);
-          }
+          seasonSummary = advanceCalendarWeek(career);
         }
       } else {
         career.news.unshift(`✅ ${result.rival.name} (${result.rival.ovr} OVR) karşısında galibiyet! Not: ${result.grade}`);
+        seasonSummary = advanceCalendarWeek(career);
       }
 
-      // Auto-promote tier if ranking passed target
-      const curTierObj = CourtSZN.data.TIERS[career.tier];
-      if (curTierObj && career.rank <= curTierObj.targetRank && career.tier < CourtSZN.data.TIERS.length - 1 && !promotedTier) {
-        career.tier += 1;
+      // Update Tier cleanly based on World Ranking
+      const newTier = career.rank <= 15 ? 4 : career.rank <= 55 ? 3 : career.rank <= 140 ? 2 : career.rank <= 280 ? 1 : 0;
+      if (newTier > career.tier) {
+        career.tier = newTier;
         promotedTier = CourtSZN.data.TIERS[career.tier];
-        career.news.unshift(`🚀 SIRALAMA TERFİSİ! Artık ${promotedTier.name} ligindesin!`);
+        career.news.unshift(`🚀 YENİ SEVİYE! Artık ${promotedTier.name} kategorisindesin!`);
       }
     } else {
       career.losses += 1;
+      career.seasonStats.losses += 1;
       career.winStreak = 0;
-      if (result.isTournament && career.tournamentProgress.active) {
-        career.tournamentProgress.active = false;
-        career.news.unshift(`❌ Turnuvadan elendin (${result.rival.name}). Antrenman yapıp daha güçlü dön!`);
+      if (result.isTournament && tp && tp.active) {
+        tp.active = false;
+        career.news.unshift(`❌ ${tp.customName} turnuvasından elendin (${result.rival.name}).`);
       } else {
-        career.news.unshift(`📉 ${result.rival.name} maçı kaybettin ama +${earnedSp} SP tecrübe kazandın.`);
+        career.news.unshift(`📉 ${result.rival.name} maçını kaybettin ama +${earnedSp} SP tecrübe kazandın.`);
       }
+      seasonSummary = advanceCalendarWeek(career);
     }
 
     career.news = career.news.slice(0, 8);
@@ -309,6 +429,8 @@
       wonTrophy,
       promotedTier,
       newBadges,
+      objectiveBonus,
+      seasonSummary,
     };
   }
 
@@ -322,10 +444,13 @@
     loadCareer,
     saveCareer,
     deleteCareer,
+    getCurrentCalendarWeek,
+    getTournamentEntryStatus,
+    startCalendarEvent,
+    getWeeklyDoublesInvite,
+    buySpCamp,
     checkAndAwardBadges,
-    startTournament,
     getWorldLeaderboard,
-    pickNextExhibitionRival,
     applyMatchResult,
   };
 })(window);

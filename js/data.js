@@ -260,7 +260,7 @@
     { id: 'viper', name: 'Viper Aero Spin', price: 520, color: '#facc15', bonus: { power: 5, serve: 3 }, desc: 'Ağır topspin ve hızlı servis.' },
     { id: 'crimson', name: 'Crimson Pro Tour', price: 950, color: '#ef4444', bonus: { serve: 5, control: 5, volley: 3 }, desc: 'Masters oyuncularının tercihi.' },
     { id: 'apex', name: 'Apex Neon Titan', price: 1650, color: '#a855f7', bonus: { power: 7, control: 6, serve: 5 }, desc: 'Grand Slam seviyesi güç & hassasiyet.' },
-    { id: 'gold', name: 'Deuce 99 Gold', price: 2800, color: '#fbbf24', bonus: { serve: 8, power: 8, control: 8, volley: 6 }, desc: 'Dünya 1 numaralarına özel altın raket.' },
+    { id: 'gold', name: 'DEUCE Gold Legend', price: 2800, color: '#fbbf24', bonus: { serve: 8, power: 8, control: 8, volley: 6 }, desc: 'Dünya 1 numaralarına özel altın raket.' },
   ];
 
   const SHOES = [
@@ -325,9 +325,117 @@
     ],
   };
 
+  // Authentic 12-Week Seasonal ATP/WTA Tour Calendar (ITF -> Challenger -> 250 -> 500 -> Masters 1000 -> Grand Slam -> Finals!)
+  const SEASON_CALENDAR = [
+    {
+      week: 1, month: 'OCAK', title: 'Avustralya Hazırlık Haftası',
+      events: [
+        { id: 'w1_250', name: 'Brisbane Open 250', cat: '250', surface: 'hard', directRank: 150, qualRank: 280, tier: 2, pts: 250, coins: 460, sp: 88, gamesToWin: 3, setsToWin: 1, color: '#38bdf8' },
+        { id: 'w1_ch', name: 'Canberra Challenger 100', cat: 'CHALLENGER', surface: 'hard', directRank: 380, qualRank: 500, tier: 1, pts: 100, coins: 290, sp: 62, gamesToWin: 3, setsToWin: 1, color: '#f97316' },
+        { id: 'w1_itf', name: 'Antalya ITF M25', cat: 'ITF M25', surface: 'street', directRank: 999, qualRank: 999, tier: 0, pts: 25, coins: 190, sp: 46, gamesToWin: 3, setsToWin: 1, color: '#f59e0b' },
+      ],
+    },
+    {
+      week: 2, month: 'OCAK', title: 'Sezonun İlk Grand Slam’i!',
+      events: [
+        { id: 'w2_gs', name: 'Melbourne Open', cat: 'GRAND SLAM', surface: 'hard', directRank: 100, qualRank: 220, tier: 4, pts: 2000, coins: 1650, sp: 210, gamesToWin: 4, setsToWin: 2, color: '#22c55e', isSlam: true },
+        { id: 'w2_ch', name: 'Sydney Challenger 125', cat: 'CHALLENGER', surface: 'hard', directRank: 360, qualRank: 500, tier: 1, pts: 125, coins: 330, sp: 68, gamesToWin: 3, setsToWin: 1, color: '#f97316' },
+        { id: 'w2_itf', name: 'İzmir ITF M25', cat: 'ITF M25', surface: 'street', directRank: 999, qualRank: 999, tier: 0, pts: 25, coins: 200, sp: 48, gamesToWin: 3, setsToWin: 1, color: '#f59e0b' },
+      ],
+    },
+    {
+      week: 3, month: 'ŞUBAT', title: 'Avrupa & Güney Amerika Turu',
+      events: [
+        { id: 'w3_500', name: 'Rotterdam Open 500', cat: '500', surface: 'hard', directRank: 65, qualRank: 150, tier: 3, pts: 500, coins: 760, sp: 125, gamesToWin: 3, setsToWin: 1, color: '#a855f7' },
+        { id: 'w3_250', name: 'Buenos Aires 250', cat: '250', surface: 'clay', directRank: 200, qualRank: 340, tier: 2, pts: 250, coins: 480, sp: 90, gamesToWin: 3, setsToWin: 1, color: '#38bdf8' },
+        { id: 'w3_itf', name: 'İstanbul Salon M25', cat: 'ITF M25', surface: 'street', directRank: 999, qualRank: 999, tier: 0, pts: 25, coins: 210, sp: 50, gamesToWin: 3, setsToWin: 1, color: '#f59e0b' },
+      ],
+    },
+    {
+      week: 4, month: 'MART', title: 'Sunshine Double • Masters 1000',
+      events: [
+        { id: 'w4_1000', name: 'Indian Wells 1000', cat: 'MASTERS 1000', surface: 'hard', directRank: 50, qualRank: 120, tier: 3, pts: 1000, coins: 1120, sp: 160, gamesToWin: 3, setsToWin: 2, color: '#c084fc' },
+        { id: 'w4_ch', name: 'Phoenix Challenger 125', cat: 'CHALLENGER', surface: 'hard', directRank: 320, qualRank: 500, tier: 1, pts: 125, coins: 350, sp: 74, gamesToWin: 3, setsToWin: 1, color: '#f97316' },
+        { id: 'w4_itf', name: 'Ankara ITF M25', cat: 'ITF M25', surface: 'street', directRank: 999, qualRank: 999, tier: 0, pts: 25, coins: 210, sp: 52, gamesToWin: 3, setsToWin: 1, color: '#f59e0b' },
+      ],
+    },
+    {
+      week: 5, month: 'NİSAN', title: 'Kızıl Toprak Sezonu Başlıyor',
+      events: [
+        { id: 'w5_500', name: 'Barcelona Open 500', cat: '500', surface: 'clay', directRank: 70, qualRank: 160, tier: 3, pts: 500, coins: 780, sp: 130, gamesToWin: 3, setsToWin: 1, color: '#a855f7' },
+        { id: 'w5_250', name: 'Estoril Clay 250', cat: '250', surface: 'clay', directRank: 220, qualRank: 360, tier: 2, pts: 250, coins: 490, sp: 94, gamesToWin: 3, setsToWin: 1, color: '#38bdf8' },
+        { id: 'w5_itf', name: 'Bodrum Toprak Futures', cat: 'ITF M25', surface: 'clay', directRank: 999, qualRank: 999, tier: 1, pts: 35, coins: 250, sp: 58, gamesToWin: 3, setsToWin: 1, color: '#f59e0b' },
+      ],
+    },
+    {
+      week: 6, month: 'MAYIS', title: 'Toprağın Zirvesi • Grand Slam #2',
+      events: [
+        { id: 'w6_gs', name: 'Paris Clay Slam', cat: 'GRAND SLAM', surface: 'clay', directRank: 100, qualRank: 220, tier: 4, pts: 2000, coins: 1700, sp: 215, gamesToWin: 4, setsToWin: 2, color: '#22c55e', isSlam: true },
+        { id: 'w6_ch', name: 'Bordeaux Challenger 125', cat: 'CHALLENGER', surface: 'clay', directRank: 340, qualRank: 500, tier: 1, pts: 125, coins: 360, sp: 76, gamesToWin: 3, setsToWin: 1, color: '#f97316' },
+        { id: 'w6_itf', name: 'Akdeniz Toprak Open', cat: 'ITF M25', surface: 'clay', directRank: 999, qualRank: 999, tier: 0, pts: 25, coins: 220, sp: 54, gamesToWin: 3, setsToWin: 1, color: '#f59e0b' },
+      ],
+    },
+    {
+      week: 7, month: 'HAZİRAN', title: 'Çim Kort Sezonu',
+      events: [
+        { id: 'w7_500', name: 'Queen’s Club 500', cat: '500', surface: 'grass', directRank: 65, qualRank: 150, tier: 3, pts: 500, coins: 800, sp: 132, gamesToWin: 3, setsToWin: 1, color: '#a855f7' },
+        { id: 'w7_250', name: 'Mallorca Grass 250', cat: '250', surface: 'grass', directRank: 210, qualRank: 360, tier: 2, pts: 250, coins: 500, sp: 95, gamesToWin: 3, setsToWin: 1, color: '#38bdf8' },
+        { id: 'w7_ch', name: 'Nottingham Challenger', cat: 'CHALLENGER', surface: 'grass', directRank: 999, qualRank: 999, tier: 1, pts: 100, coins: 320, sp: 68, gamesToWin: 3, setsToWin: 1, color: '#f97316' },
+      ],
+    },
+    {
+      week: 8, month: 'TEMMUZ', title: 'Merkez Kort • Grand Slam #3',
+      events: [
+        { id: 'w8_gs', name: 'London Grass Slam', cat: 'GRAND SLAM', surface: 'grass', directRank: 100, qualRank: 220, tier: 4, pts: 2000, coins: 1800, sp: 220, gamesToWin: 4, setsToWin: 2, color: '#22c55e', isSlam: true },
+        { id: 'w8_ch', name: 'Ilkley Challenger 125', cat: 'CHALLENGER', surface: 'grass', directRank: 360, qualRank: 500, tier: 1, pts: 125, coins: 370, sp: 78, gamesToWin: 3, setsToWin: 1, color: '#f97316' },
+        { id: 'w8_itf', name: 'Eskişehir Sokak Kupası', cat: 'ITF M25', surface: 'street', directRank: 999, qualRank: 999, tier: 0, pts: 25, coins: 220, sp: 54, gamesToWin: 3, setsToWin: 1, color: '#f59e0b' },
+      ],
+    },
+    {
+      week: 9, month: 'AĞUSTOS', title: 'Kuzey Amerika Sert Kort',
+      events: [
+        { id: 'w9_1000', name: 'Cincinnati 1000', cat: 'MASTERS 1000', surface: 'hard', directRank: 50, qualRank: 120, tier: 3, pts: 1000, coins: 1150, sp: 165, gamesToWin: 3, setsToWin: 2, color: '#c084fc' },
+        { id: 'w9_250', name: 'Winston-Salem 250', cat: '250', surface: 'hard', directRank: 220, qualRank: 380, tier: 2, pts: 250, coins: 510, sp: 96, gamesToWin: 3, setsToWin: 1, color: '#38bdf8' },
+        { id: 'w9_ch', name: 'Bursa Challenger 75', cat: 'CHALLENGER', surface: 'hard', directRank: 999, qualRank: 999, tier: 1, pts: 75, coins: 310, sp: 66, gamesToWin: 3, setsToWin: 1, color: '#f97316' },
+      ],
+    },
+    {
+      week: 10, month: 'EYLÜL', title: 'Gece Işıkları • Grand Slam #4',
+      events: [
+        { id: 'w10_gs', name: 'NYC Night Open', cat: 'GRAND SLAM', surface: 'hard', directRank: 100, qualRank: 220, tier: 4, pts: 2000, coins: 1850, sp: 225, gamesToWin: 4, setsToWin: 2, color: '#22c55e', isSlam: true },
+        { id: 'w10_ch', name: 'Cary Challenger 100', cat: 'CHALLENGER', surface: 'hard', directRank: 360, qualRank: 500, tier: 1, pts: 100, coins: 360, sp: 76, gamesToWin: 3, setsToWin: 1, color: '#f97316' },
+        { id: 'w10_itf', name: 'İstanbul Yaz Kupası', cat: 'ITF M25', surface: 'street', directRank: 999, qualRank: 999, tier: 0, pts: 25, coins: 230, sp: 56, gamesToWin: 3, setsToWin: 1, color: '#f59e0b' },
+      ],
+    },
+    {
+      week: 11, month: 'EKİM', title: 'Asya & Avrupa Salon Turu',
+      events: [
+        { id: 'w11_1000', name: 'Shanghai 1000', cat: 'MASTERS 1000', surface: 'hard', directRank: 55, qualRank: 125, tier: 3, pts: 1000, coins: 1180, sp: 170, gamesToWin: 3, setsToWin: 2, color: '#c084fc' },
+        { id: 'w11_500', name: 'Tokyo Open 500', cat: '500', surface: 'hard', directRank: 110, qualRank: 230, tier: 2, pts: 500, coins: 790, sp: 130, gamesToWin: 3, setsToWin: 1, color: '#a855f7' },
+        { id: 'w11_250', name: 'Stockholm Open 250', cat: '250', surface: 'hard', directRank: 999, qualRank: 999, tier: 1, pts: 250, coins: 460, sp: 90, gamesToWin: 3, setsToWin: 1, color: '#38bdf8' },
+      ],
+    },
+    {
+      week: 12, month: 'KASIM', title: '🏆 Sezon Sonu Finalleri!',
+      events: [
+        { id: 'w12_finals', name: 'DEUCE Tour Finals (Top 8)', cat: 'TOUR FINALS', surface: 'hard', directRank: 8, qualRank: 8, tier: 4, pts: 1500, coins: 2400, sp: 280, gamesToWin: 4, setsToWin: 2, color: '#facc15', isSlam: true },
+        { id: 'w12_nextgen', name: 'Sezon Kapanış Kupası', cat: 'CHALLENGER', surface: 'hard', directRank: 999, qualRank: 999, tier: 1, pts: 150, coins: 450, sp: 95, gamesToWin: 3, setsToWin: 1, color: '#38bdf8' },
+      ],
+    },
+  ];
+
+  const MATCH_OBJECTIVES = [
+    { id: 'obj_ace', text: 'Bu maçta en az 2 Ace at', check: (s) => (s.aces || 0) >= 2, rewardCoins: 140, rewardSp: 22 },
+    { id: 'obj_perf', text: 'En az 6 kez MÜKEMMEL (Yeşil) vur', check: (s) => (s.perfects || 0) >= 6, rewardCoins: 120, rewardSp: 28 },
+    { id: 'obj_rally', text: 'En az 5 vuruşluk bir ralli yap', check: (s) => (s.longestRally || 0) >= 5, rewardCoins: 110, rewardSp: 24 },
+    { id: 'obj_win', text: 'En az 4 temiz Winner vur', check: (s) => (s.winners || 0) >= 4, rewardCoins: 150, rewardSp: 30 },
+  ];
+
   CourtSZN.data = {
     SURFACES,
     GRAND_SLAMS,
+    SEASON_CALENDAR,
+    MATCH_OBJECTIVES,
     ARCHETYPES,
     APPEARANCE_PRESETS,
     TIERS,

@@ -205,10 +205,15 @@
         aiTargetY: -0.95,
       };
 
-      // 2v2 Doubles AI Partner & 2nd Opponent
+      // 2v2 Doubles AI Partner & 2nd Opponent (matches player's OVR & gender tour accurately!)
       if (this.isDoubles) {
-        const p2Cfg = config.partner || CourtSZN.data.RIVALS[Math.min(CourtSZN.data.RIVALS.length - 1, Math.max(0, Math.floor((this.player.ovr - 50) / 2)))];
-        const o2Cfg = config.rival2 || CourtSZN.data.RIVALS[(CourtSZN.data.RIVALS.indexOf(rival) + 1) % CourtSZN.data.RIVALS.length];
+        const pGender = (this.player.appearance && this.player.appearance.gender) || 'male';
+        const pTour = CourtSZN.data.getTourRivals ? CourtSZN.data.getTourRivals(pGender) : CourtSZN.data.RIVALS;
+        const oTour = CourtSZN.data.getTourRivals ? CourtSZN.data.getTourRivals(rival.gender || 'male') : CourtSZN.data.RIVALS;
+        const pSorted = [...pTour].filter((r) => r.id !== rival.id).sort((a, b) => Math.abs(a.ovr - this.player.ovr) - Math.abs(b.ovr - this.player.ovr));
+        const oSorted = [...oTour].filter((r) => r.id !== rival.id).sort((a, b) => Math.abs(a.ovr - rival.ovr) - Math.abs(b.ovr - rival.ovr));
+        const p2Cfg = config.partner || pSorted[0] || pTour[pTour.length - 1];
+        const o2Cfg = config.rival2 || oSorted[0] || oTour[0];
         this.partner = {
           name: p2Cfg.name,
           stats: p2Cfg.stats,
@@ -314,10 +319,15 @@
       this.gradeScore = 58; // Starts at C+
       this.matchStats = {
         aces: 0,
+        doubleFaults: 0,
+        firstServesTotal: 0,
+        firstServesIn: 0,
         winners: 0,
         perfects: 0,
         goodShots: 0,
         unforcedErrors: 0,
+        breakPointsTotal: 0,
+        breakPointsWon: 0,
         rallyCount: 0,
         longestRally: 0,
         fastestServe: 0,
@@ -625,6 +635,12 @@
         if (Math.abs(aimDir) > 0.2) {
           targetX = boxSign > 0 ? (aimDir > 0 ? 0.91 : 0.10) : (aimDir < 0 ? -0.91 : -0.10);
         }
+      }
+
+      // Track 1st Serve % accurately!
+      if (this.score.faults === 0) {
+        this.matchStats.firstServesTotal++;
+        if (!isFault) this.matchStats.firstServesIn++;
       }
 
       const srvStat = this.player.stats.serve;
@@ -1311,11 +1327,12 @@
         targetY = 0.42 + Math.random() * 0.22;
       }
 
-      // Slight AI unforced error chance scaled by Difficulty
+      // Slight AI unforced error chance scaled by Difficulty (respects wide doubles alleys!)
       const underPressure = this.ball.quality === 'perfect';
       const errorChance = Math.max(0.01, ((underPressure ? 0.18 : 0.08) - skill * 0.09) * this.diffMult.error);
       if (Math.random() < errorChance) {
-        targetX = targetX >= 0 ? 1.12 : -1.12;
+        const outX = this.isDoubles ? 1.48 : 1.12;
+        targetX = targetX >= 0 ? outX : -outX;
       }
 
       const pwrSkill = (ai.stats.power - 50) / 49;
@@ -1673,6 +1690,7 @@
         // Double fault!
         const winner = this.score.server === 'player' ? 'opponent' : 'player';
         if (this.score.server === 'player') {
+          this.matchStats.doubleFaults++;
           this._adjustGrade(-8);
           this._setCommentary(pickRand(CourtSZN.data.COMMENTARY.doubleFault));
         } else {
@@ -1807,6 +1825,7 @@
           else if (this.score.pGames === 6 && this.score.oGames === 6) {
             this.score.tiebreak = true;
             this.score.tiebreakFirstServer = this.score.server;
+            this.score.challenges = Math.min(4, this.score.challenges + 1);
             const isDecidingSet =
               this.setsToWin >= 2 &&
               this.score.pSets === this.setsToWin - 1 &&
@@ -1826,6 +1845,7 @@
           else if (this.score.pGames === this.gamesToWin - 1 && this.score.oGames === this.gamesToWin - 1) {
             this.score.tiebreak = true;
             this.score.tiebreakFirstServer = this.score.server;
+            this.score.challenges = Math.min(4, this.score.challenges + 1);
             this.score.isSuperTiebreak = false;
             this._showBanner('TIEBREAK! (5 PUAN)', '#facc15', 1.5);
             this._setCommentary('TIEBREAK! İLK 5 PUANA (2 FARKLA) ULAŞAN SETİ ALIR!');
@@ -1881,6 +1901,7 @@
                   surface: this.surface.id,
                   isTournament: !!this.config.isTournament,
                   tournamentRound: this.config.tournamentRound || 0,
+                  objective: this.config.objective || null,
                 });
               }
             }, 950);
@@ -2016,6 +2037,7 @@
         pPts: this._formatPoint(this.score.pPts, this.score.oPts),
         oPts: this._formatPoint(this.score.oPts, this.score.pPts),
         ledFlash: this.ledFlash,
+        drillText: this.mode === 'drill' ? `SKOR ${this.drill.score} • x${this.drill.ballsLeft}` : null,
       };
 
       // Primary Real Three.js 3D WebGL + Retro Pixel Renderer!

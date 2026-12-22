@@ -7,38 +7,69 @@
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="apple-touch-icon" href="icon.png" />
   <link rel="manifest" href="manifest.json" />
-  <title>DEUCE 99 — Tennis Career</title>
+  <title>DEUCE — Tennis Career</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app-shell">
 
-    <!-- ==================== 1. TITLE SCREEN (MOBILE-FIRST HERO) ==================== -->
-    <section id="screen-title" class="title-screen">
-      <div class="title-hero-card card">
-        <div class="title-hero-preview">
-          <canvas id="title-hero-canvas" width="512" height="288"></canvas>
-          <div class="title-hero-overlay">
-            <img src="icon.png" alt="DEUCE 99 Logo" style="width:78px; height:78px; border-radius:14px; border:3px solid #facc15; box-shadow:0 6px 18px rgba(0,0,0,0.65);" />
-            <div class="logo-kicker">3D PIXEL TENNIS CAREER</div>
-            <h1 class="logo-main">DEUCE<span> 99</span></h1>
-            <p class="logo-sub">
-              Mahalle kortundan 4 büyük Grand Slam'e! Gerçek tenis kuralları, 200 pro tenisçi (100 Erkek + 100 Kadın), 50→99 OVR kariyer.
-            </p>
+    <!-- ==================== 1. FULLSCREEN LIVE 3D MAIN MENU (DEUCE) ==================== -->
+    <section id="screen-title" class="title-screen-v3">
+      <canvas id="title-hero-canvas" width="512" height="288"></canvas>
+      <div class="title-v3-scrim"></div>
+
+      <div class="title-v3-layout">
+        <!-- Left: Brand Identity + Active Career Card -->
+        <div class="title-v3-left">
+          <div class="title-brand-row">
+            <img src="icon.png" alt="DEUCE Logo" class="title-app-icon" />
+            <div>
+              <div class="logo-kicker">3D PIXEL TENNIS TOUR</div>
+              <h1 class="logo-main" style="margin-top:4px;">DEU<span>CE</span></h1>
+            </div>
           </div>
+          <p class="title-v3-tagline">
+            Gerçek ATP &amp; WTA sezon takvimi, 200 pro tenisçi, Grand Slam elemeleri, Hawk-Eye ve 2v2 Çiftler.
+          </p>
+          <div id="title-career-pill" class="title-career-card hidden"></div>
         </div>
 
-        <div class="title-actions">
-          <button id="btn-continue-career" class="btn btn-primary btn-lg hidden">▶ KARİYERE DEVAM ET</button>
-          <button id="btn-new-career" class="btn btn-gold btn-lg">🎾 YENİ KARİYER BAŞLAT</button>
-          <button id="btn-quick-match" class="btn btn-blue btn-lg">⚡ HIZLI MAÇ</button>
-        </div>
+        <!-- Right: Sleek Mobile-Game Mode Cards -->
+        <div class="title-v3-right">
+          <button id="btn-continue-career" class="menu-tile tile-primary hidden">
+            <div class="tile-icon">🏆</div>
+            <div class="tile-text">
+              <strong id="tile-cont-title">KARİYERE DEVAM ET</strong>
+              <span id="tile-cont-sub">Sezon takvimine dön</span>
+            </div>
+            <div class="tile-arrow">▶</div>
+          </button>
 
-        <div class="title-meta-row">
-          <span class="pill" style="color:var(--green-bright)">📱 MOBİL &amp; MASAÜSTÜ</span>
-          <span class="pill" style="color:var(--gold)">🏆 4 GRAND SLAM</span>
-          <span class="pill" style="color:var(--blue)">🌍 TOP 100 ATP &amp; WTA</span>
-          <span class="pill" style="color:var(--purple)">🤝 TEKLER &amp; 2v2 ÇİFTLER</span>
+          <button id="btn-new-career" class="menu-tile tile-gold">
+            <div class="tile-icon">🎾</div>
+            <div class="tile-text">
+              <strong>YENİ KARİYER BAŞLAT</strong>
+              <span>ATP veya WTA • 12 Haftalık Tur</span>
+            </div>
+            <div class="tile-arrow">▶</div>
+          </button>
+
+          <div class="menu-tile-row">
+            <button id="btn-quick-match" class="menu-tile tile-blue">
+              <div class="tile-icon">⚡</div>
+              <div class="tile-text">
+                <strong>HIZLI MAÇ</strong>
+                <span>200 Pro • 5 Sete Kadar</span>
+              </div>
+            </button>
+            <button id="btn-quick-doubles" class="menu-tile tile-purple">
+              <div class="tile-icon">🤝</div>
+              <div class="tile-text">
+                <strong>2v2 ÇİFTLER</strong>
+                <span>Geniş Kortta Partnerle</span>
+              </div>
+            </button>
+          </div>
         </div>
       </div>
     </section>
@@ -46,7 +77,7 @@
     <!-- ==================== 2. PLAYER CREATOR ==================== -->
     <section id="screen-creator" class="hidden">
       <div class="top-bar">
-        <div class="brand-mini">DEUCE<span> 99</span> // OYUNCU OLUŞTUR</div>
+        <div class="brand-mini">DEU<span>CE</span> // OYUNCU OLUŞTUR</div>
         <button id="btn-creator-back" class="btn btn-sm">← GERİ</button>
       </div>
 
@@ -112,7 +143,7 @@
     <!-- ==================== 3. MYCAREER HUB ==================== -->
     <section id="screen-hub" class="hidden">
       <div class="top-bar">
-        <div class="brand-mini">DEUCE<span> 99</span> // KARİYER</div>
+        <div class="brand-mini">DEU<span>CE</span> // KARİYER</div>
         <div class="currency-bar">
           <div class="currency-chip" style="color:var(--gold)">$ <span id="hub-coins">0</span> COIN</div>
           <div class="currency-chip" style="color:var(--green-bright)">⚡ <span id="hub-sp">0</span> SP</div>
@@ -165,68 +196,37 @@
         <!-- Right Main Area -->
         <main class="card">
           <div class="tabs">
-            <button class="tab-btn active" data-tab="play">🎾 KORTA ÇIK</button>
-            <button class="tab-btn" data-tab="upgrade">📈 GELİŞİM</button>
+            <button class="tab-btn active" data-tab="play">📅 SEZON TAKVİMİ</button>
+            <button class="tab-btn" data-tab="upgrade">📈 GELİŞİM &amp; KAMP</button>
             <button class="tab-btn" data-tab="shop">🛍️ EKİPMAN</button>
             <button class="tab-btn" data-tab="rankings">🌍 SIRALAMA</button>
-            <button class="tab-btn" data-tab="league">🏆 LİGLER &amp; ROZETLER</button>
+            <button class="tab-btn" data-tab="league">🏆 KUPALAR &amp; ROZETLER</button>
           </div>
 
-          <!-- TAB: PLAY -->
+          <!-- TAB: SEASONAL CALENDAR (ATP/WTA REAL TOUR FLOW) -->
           <div id="tab-play">
-            <div id="hub-tier-banner" class="card-subtle" style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;"></div>
-
-            <div class="play-cards">
-              <div class="action-card">
-                <div>
-                  <h3>⚔️ SIRADAKİ LİG MAÇI</h3>
-                  <p id="next-match-desc">Kendi liginden bir rakiple karşılaş, sıralamada tırman ve SP kazan.</p>
-                </div>
-                <button id="btn-play-league" class="btn btn-primary">▶ MAÇA BAŞLA</button>
-              </div>
-
-              <div class="action-card">
-                <div>
-                  <h3>🏆 LİG TURNUVASI (3 TUR)</h3>
-                  <p id="tourn-desc">Çeyrek Final → Yarı Final → Final! Kupayı kaldır, büyük ödül ve üst lige terfi kazan.</p>
-                  <div id="tourn-bracket-status" class="bracket-pills"></div>
-                </div>
-                <button id="btn-play-tournament" class="btn btn-gold">🏆 TURNUVAYA GİR</button>
-              </div>
-
-              <div class="action-card">
-                <div>
-                  <h3>🤝 ÇİFTLER MAÇI (2v2)</h3>
-                  <p>Takım arkadaşınla birlikte geniş çiftler kortunda 2'ye 2 kapış! Tam SP &amp; Coin ödülü.</p>
-                </div>
-                <button id="btn-play-doubles" class="btn btn-purple">🤝 2v2 ÇİFTLER OYNA</button>
-              </div>
-
-              <div class="action-card">
-                <div>
-                  <h3>🎯 HEDEF ANTRENMANI</h3>
-                  <p>Top makinesine karşı 12 vuruşluk nişan &amp; yeşil zamanlama antrenmanı! Bedava SP &amp; Coin kas.</p>
-                </div>
-                <button id="btn-play-drill" class="btn btn-blue">🎯 ANTRENMAN YAP</button>
-              </div>
-            </div>
-
-            <div class="card-subtle" style="margin-top:12px;">
-              <div style="font-size:12px; color:var(--gold); font-weight:700; margin-bottom:8px; letter-spacing:0.6px;">👑 4 BÜYÜK GRAND SLAM TURNUVASI</div>
-              <div id="hub-slams-grid" class="slams-grid"></div>
-            </div>
+            <div id="hub-calendar-header" class="card-subtle" style="margin-bottom:12px;"></div>
+            <div id="hub-active-tournament" class="hidden" style="margin-bottom:12px;"></div>
+            <div id="hub-week-events" class="calendar-events-grid"></div>
+            <div id="hub-week-extras" class="week-extras-row" style="margin-top:12px;"></div>
 
             <div class="news-feed">
-              <h4>📰 DEUCE 99 KARİYER HABERLERİ</h4>
+              <h4>📰 DEUCE TUR HABERLERİ</h4>
               <ul id="hub-news-list"></ul>
             </div>
           </div>
 
-          <!-- TAB: UPGRADE -->
+          <!-- TAB: UPGRADE + COIN->SP CAMP -->
           <div id="tab-upgrade" class="hidden">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
-              <p style="font-size:13px; color:var(--muted);">Kazandığın <strong>SP</strong> ve <strong>COIN</strong> ile özelliklerini 99'a kadar yükselt!</p>
-              <span class="pill" style="color:var(--green-bright)">Hedef: 99 OVR</span>
+            <div class="sp-camp-bar card-subtle" style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <div>
+                <strong style="color:var(--gold); font-size:13px;">🏋️ ÖZEL SP ANTRENMAN KAMPI</strong>
+                <div style="font-size:12px; color:var(--muted);">Biriken Coin'lerinle anında ekstra SP kazan!</div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button id="btn-sp-camp-sm" class="btn btn-sm btn-gold">$300 → +45 SP</button>
+                <button id="btn-sp-camp-lg" class="btn btn-sm btn-purple">$700 → +120 SP</button>
+              </div>
             </div>
             <div id="upgrade-list" class="upgrade-list"></div>
           </div>
