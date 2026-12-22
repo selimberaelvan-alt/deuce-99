@@ -47,14 +47,16 @@
     return { sp, coins };
   }
 
-  function createCareer({ name, flag, archetypeId, skin, hair, shirt, headband }) {
+  function createCareer({ name, flag, gender, archetypeId, skin, hair, shirt, headband }) {
     const arch = CourtSZN.data.ARCHETYPES.find((a) => a.id === archetypeId) || CourtSZN.data.ARCHETYPES[2];
     const career = {
       name: (name || 'ACE PLAYER').trim().slice(0, 16),
       flag: flag || 'TR',
+      gender: gender === 'female' ? 'female' : 'male',
       archetypeId: arch.id,
       archetypeName: arch.name,
       appearance: {
+        gender: gender === 'female' ? 'female' : 'male',
         skin: skin || '#f7d1b0',
         hair: hair || '#1b1b22',
         shirt: shirt || '#3b82f6',
@@ -149,12 +151,13 @@
   }
 
   function startTournament(career, tierId, slamId = null) {
-    const pool = CourtSZN.data.RIVALS.filter((r) => r.tier === tierId);
+    const tourList = CourtSZN.data.getTourRivals ? CourtSZN.data.getTourRivals(career.gender) : CourtSZN.data.RIVALS;
+    const pool = tourList.filter((r) => r.tier === tierId);
     const sorted = [...pool].sort((a, b) => a.ovr - b.ovr);
     const opponents = [
-      sorted[0]?.id || pool[0].id,
-      sorted[Math.min(Math.floor(sorted.length / 2), sorted.length - 1)]?.id || pool[0].id,
-      sorted[sorted.length - 1]?.id || pool[0].id,
+      sorted[0]?.id || tourList[0].id,
+      sorted[Math.min(Math.floor(sorted.length / 2), sorted.length - 1)]?.id || tourList[0].id,
+      sorted[sorted.length - 1]?.id || tourList[0].id,
     ];
     const slam = slamId ? CourtSZN.data.GRAND_SLAMS.find((g) => g.id === slamId) : null;
     career.tournamentProgress = {
@@ -173,7 +176,8 @@
   function getWorldLeaderboard(career) {
     const eff = calcEffectiveStats(career);
     const ovr = calcOvr(eff);
-    const list = CourtSZN.data.RIVALS.map((r) => ({
+    const tourList = CourtSZN.data.getTourRivals ? CourtSZN.data.getTourRivals(career.gender) : CourtSZN.data.RIVALS;
+    const list = tourList.map((r) => ({
       rank: r.rank,
       name: r.name,
       flag: r.flag,
@@ -194,13 +198,13 @@
   }
 
   function pickNextExhibitionRival(career) {
-    const pool = CourtSZN.data.RIVALS.filter((r) => r.tier === career.tier);
-    if (!pool.length) return CourtSZN.data.RIVALS[0];
+    const tourList = CourtSZN.data.getTourRivals ? CourtSZN.data.getTourRivals(career.gender) : CourtSZN.data.RIVALS;
+    const pool = tourList.filter((r) => r.tier === career.tier);
+    if (!pool.length) return tourList[0];
     const eff = calcEffectiveStats(career);
     const ovr = calcOvr(eff);
-    // Slightly prefer rivals near player's OVR
     const sorted = [...pool].sort((a, b) => Math.abs(a.ovr - ovr) - Math.abs(b.ovr - ovr));
-    const top = sorted.slice(0, Math.min(3, sorted.length));
+    const top = sorted.slice(0, Math.min(5, sorted.length));
     return top[Math.floor(Math.random() * top.length)];
   }
 
