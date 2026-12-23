@@ -187,9 +187,13 @@
           <div style="font-size:12px; color:var(--muted); font-weight:700; margin-top:4px;">AKTİF ÖZELLİKLER (EKİPMAN DAHİL)</div>
           <div id="hub-mini-stats" class="mini-stats"></div>
 
-          <div style="margin-top:14px; display:flex; justify-content:space-between; align-items:center;">
+          <div style="margin-top:10px; display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
             <span style="font-size:12px; color:var(--muted);">Seri: <strong id="hub-streak" style="color:var(--orange)">0🔥</strong></span>
-            <button id="btn-reset-career" class="btn btn-danger btn-sm">SIFIRLA</button>
+            <div style="display:flex; gap:5px;">
+              <button id="btn-backup-export" class="btn btn-sm" title="Kariyer Yedeğini Kopyala">💾</button>
+              <button id="btn-backup-import" class="btn btn-sm" title="Kariyer Yedeği Yükle">📥</button>
+              <button id="btn-reset-career" class="btn btn-danger btn-sm">SIFIRLA</button>
+            </div>
           </div>
         </aside>
 
@@ -248,12 +252,15 @@
             <div id="rankings-list" class="rankings-list"></div>
           </div>
 
-          <!-- TAB: LEAGUES & BADGES -->
+          <!-- TAB: LEAGUES, RECORDS & BADGES -->
           <div id="tab-league" class="hidden">
-            <h3 style="font-size:15px; color:var(--gold); margin-bottom:8px;">🏟️ KARİYER LİGLERİ (SOKAK → GRAND SLAM)</h3>
+            <h3 style="font-size:14px; color:var(--green-bright); margin-bottom:6px;">📊 KARİYER REKORLARI &amp; ZEMİN KARNESİ</h3>
+            <div id="career-records-box" class="records-grid" style="margin-bottom:12px;"></div>
+
+            <h3 style="font-size:14px; color:var(--gold); margin-bottom:6px;">🏟️ KARİYER LİGLERİ (SOKAK → GRAND SLAM)</h3>
             <div id="tier-ladder-list" class="tier-list"></div>
 
-            <h3 style="font-size:15px; color:var(--purple); margin:16px 0 8px;">🎖️ ROZETLER &amp; HALL OF FAME</h3>
+            <h3 style="font-size:14px; color:var(--purple); margin:12px 0 6px;">🎖️ ROZETLER &amp; HALL OF FAME</h3>
             <div id="badges-grid" class="badge-grid"></div>
           </div>
         </main>
@@ -278,7 +285,10 @@
               </div>
               <div class="sb-row sb-row-opp">
                 <span id="hud-o-serve" class="serve-dot"></span>
-                <span id="hud-o-name" class="sb-name">RAKİP</span>
+                <span class="sb-name-wrap">
+                  <span id="hud-o-name" class="sb-name">RAKİP</span>
+                  <span class="opp-stam-track" title="Rakip Enerjisi"><span id="hud-opp-stamina-bar" class="opp-stam-fill" style="width:100%"></span></span>
+                </span>
                 <span id="hud-o-ovr" class="sb-ovr">55</span>
                 <span id="hud-o-sets" class="sb-cell sb-cell-set hidden">0</span>
                 <span id="hud-o-games" class="sb-cell sb-cell-game">0</span>
@@ -418,6 +428,11 @@
             <button type="button" class="opt-pill active" data-val="hard">Sert</button>
             <button type="button" class="opt-pill" data-val="grass">Çim</button>
           </div>
+          <div id="pills-lighting" class="pill-group">
+            <button type="button" class="opt-pill active" data-val="day">☀️ Gündüz</button>
+            <button type="button" class="opt-pill" data-val="sunset">🌅 Gün Batımı</button>
+            <button type="button" class="opt-pill" data-val="night">🌙 Gece</button>
+          </div>
         </div>
       </div>
 
@@ -450,15 +465,16 @@
 
   <!-- Pause Modal -->
   <div id="modal-pause" class="modal-backdrop hidden">
-    <div class="modal-card" style="max-width:380px; text-align:center;">
-      <h2>⏸ MAÇ DURAKLATILDI</h2>
-      <p style="color:var(--muted); margin-bottom:16px; font-size:14px;">Kısa bir mola. Devam etmeye hazır mısın?</p>
-      <div style="display:flex; flex-direction:column; gap:10px;">
-        <button id="btn-resume-match" class="btn btn-primary">▶ DEVAM ET</button>
+    <div class="modal-card pause-modal" style="max-width:460px; text-align:center;">
+      <h2 style="margin-bottom:6px;">⏸ MAÇ DURAKLATILDI</h2>
+      <div class="pause-btn-grid">
+        <button id="btn-resume-match" class="btn btn-primary" style="grid-column: 1 / -1;">▶ DEVAM ET</button>
         <button id="btn-pause-cam-mode" class="btn btn-sm">📷 KAMERA: TV YAYINI</button>
-        <button id="btn-pause-joy-mode" class="btn btn-sm">🕹️ ANALOG: DİNAMİK (SERBEST)</button>
-        <button id="btn-pause-toggle-touch" class="btn btn-sm">📱 DOKUNMATİK KONTROLLER: AÇIK</button>
-        <button id="btn-quit-match" class="btn btn-danger">🚪 MAÇTAN ÇIK</button>
+        <button id="btn-pause-run-assist" class="btn btn-sm">🏃 KOŞU DESTEĞİ: NORMAL</button>
+        <button id="btn-pause-joy-mode" class="btn btn-sm">🕹️ ANALOG: DİNAMİK</button>
+        <button id="btn-pause-btn-size" class="btn btn-sm">🎛️ TUŞ BOYUTU: NORMAL</button>
+        <button id="btn-pause-toggle-touch" class="btn btn-sm">📱 DOKUNMATİK: AÇIK</button>
+        <button id="btn-quit-match" class="btn btn-danger btn-sm">🚪 MAÇTAN ÇIK</button>
       </div>
     </div>
   </div>

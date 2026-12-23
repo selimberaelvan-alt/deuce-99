@@ -677,7 +677,7 @@
       this.scene.add(this.impactRing);
     }
 
-    setupMatchScene(surface, playerCfg, oppCfg, mode, doublesExtras = null) {
+    setupMatchScene(surface, playerCfg, oppCfg, mode, doublesExtras = null, lighting = 'day') {
       while (this.stadiumGroup.children.length) {
         this.stadiumGroup.remove(this.stadiumGroup.children[0]);
       }
@@ -691,17 +691,53 @@
       this.crowdSprites = [];
 
       this.surface = surface;
+      const isNight = lighting === 'night';
+      const isSunset = lighting === 'sunset';
       const fogColors = { grass: 0xbbe8ff, clay: 0xfde8cd, hard: 0x93c5fd, street: 0xfdba74 };
-      this.scene.fog = new THREE.Fog(fogColors[surface.id] || 0xbbe8ff, 78, 200);
+      const fogCol = isNight ? 0x070e22 : isSunset ? 0xfdba74 : (fogColors[surface.id] || 0xbbe8ff);
+      this.scene.fog = new THREE.Fog(fogCol, isNight ? 62 : 78, isNight ? 175 : 200);
 
-      // 1. Bright Panoramic Sky Dome + Lush Outdoor World Ground
+      // 1. Panoramic Sky Dome (Day / Paris Golden Sunset / NYC Starry Night!)
+      let skyTex = makeSkyDomeTexture(surface.id);
+      if (isNight || isSunset) {
+        const sc = document.createElement('canvas');
+        sc.width = 256;
+        sc.height = 128;
+        const sctx = sc.getContext('2d');
+        const g = sctx.createLinearGradient(0, 0, 0, 128);
+        if (isNight) {
+          g.addColorStop(0, '#020617');
+          g.addColorStop(0.55, '#0b1636');
+          g.addColorStop(1, '#1e293b');
+          sctx.fillStyle = g;
+          sctx.fillRect(0, 0, 256, 128);
+          for (let i = 0; i < 95; i++) {
+            sctx.fillStyle = i % 4 === 0 ? '#fef08a' : '#e2e8f0';
+            sctx.fillRect((i * 37) % 256, (i * 19) % 68, i % 5 === 0 ? 2 : 1, i % 5 === 0 ? 2 : 1);
+          }
+          // Glowing crescent moon
+          sctx.fillStyle = '#fef9c3';
+          sctx.beginPath();
+          sctx.arc(204, 26, 7, 0, Math.PI * 2);
+          sctx.fill();
+        } else {
+          g.addColorStop(0, '#4c1d95');
+          g.addColorStop(0.38, '#ea580c');
+          g.addColorStop(0.75, '#fb923c');
+          g.addColorStop(1, '#fde68a');
+          sctx.fillStyle = g;
+          sctx.fillRect(0, 0, 256, 128);
+        }
+        skyTex = new THREE.CanvasTexture(sc);
+        skyTex.magFilter = THREE.NearestFilter;
+      }
       const skyDome = new THREE.Mesh(
         new THREE.SphereGeometry(140, 24, 16),
-        new THREE.MeshBasicMaterial({ map: makeSkyDomeTexture(surface.id), side: THREE.BackSide, fog: false })
+        new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false })
       );
       this.stadiumGroup.add(skyDome);
 
-      const parkCol = surface.id === 'street' ? 0x4d7c0f : surface.id === 'clay' ? 0x65a30d : 0x16a34a;
+      const parkCol = isNight ? 0x0f291e : surface.id === 'street' ? 0x4d7c0f : surface.id === 'clay' ? 0x65a30d : 0x16a34a;
       const worldGround = new THREE.Mesh(
         new THREE.CircleGeometry(135, 32),
         new THREE.MeshLambertMaterial({ color: parkCol })
@@ -710,11 +746,25 @@
       worldGround.position.y = -0.08;
       this.stadiumGroup.add(worldGround);
 
-      // 2. Balanced Warm Sunny Lighting (never washed out!)
-      const hemi = new THREE.HemisphereLight(0xffffff, 0x334155, 0.92);
-      const sun = new THREE.DirectionalLight(0xfffbeb, 0.85);
-      sun.position.set(16, 28, 18);
-      this.stadiumGroup.add(hemi, sun);
+      // 2. Dynamic Time-of-Day Stadium Lighting!
+      if (isNight) {
+        const hemi = new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 0.72);
+        const flood1 = new THREE.DirectionalLight(0xe0f2fe, 0.88);
+        flood1.position.set(16, 26, 16);
+        const flood2 = new THREE.DirectionalLight(0xfef9c3, 0.55);
+        flood2.position.set(-16, 24, -14);
+        this.stadiumGroup.add(hemi, flood1, flood2);
+      } else if (isSunset) {
+        const hemi = new THREE.HemisphereLight(0xffedd5, 0x431407, 0.90);
+        const sun = new THREE.DirectionalLight(0xfdba74, 0.95);
+        sun.position.set(-22, 16, 18);
+        this.stadiumGroup.add(hemi, sun);
+      } else {
+        const hemi = new THREE.HemisphereLight(0xffffff, 0x334155, 0.92);
+        const sun = new THREE.DirectionalLight(0xfffbeb, 0.85);
+        sun.position.set(16, 28, 18);
+        this.stadiumGroup.add(hemi, sun);
+      }
 
       // 3. 3D Court Surface
       const courtPlane = new THREE.Mesh(

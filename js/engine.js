@@ -133,6 +133,10 @@
       }
     }
 
+    setRunAssist(mode) {
+      this.runAssist = mode === 'high' ? 'high' : 'normal';
+    }
+
     startMatch(config) {
       // config: { mode: 'match'|'drill', player, rival, surfaceId, gamesToWin, isTournament, tournamentRound }
       this.config = config;
@@ -177,10 +181,25 @@
 
       const rival = config.rival || CourtSZN.data.RIVALS[0];
       this.rival = rival;
+      // Classify AI Tennis Playstyle Personality from rival's real style & stats!
+      const stTxt = ((rival.style || '') + ' ' + (rival.name || '')).toLowerCase();
+      let aiStyle = 'all_court';
+      if (stTxt.includes('vole') || stTxt.includes('maestro') || (rival.stats && rival.stats.volley >= rival.stats.power + 3)) {
+        aiStyle = 'serve_volley';
+      } else if (stTxt.includes('toprak') || stTxt.includes('topspin')) {
+        aiStyle = 'clay_grinder';
+      } else if (stTxt.includes('roket') || stTxt.includes('ace') || stTxt.includes('bomba') || (rival.stats && rival.stats.serve >= rival.stats.control + 4)) {
+        aiStyle = 'big_server';
+      } else if (stTxt.includes('drop') || stTxt.includes('şovmen') || stTxt.includes('sanatçı')) {
+        aiStyle = 'drop_artist';
+      } else if (stTxt.includes('savunma') || stTxt.includes('duvar') || stTxt.includes('kontra')) {
+        aiStyle = 'counterpuncher';
+      }
       this.opponent = {
         name: rival.name,
         stats: rival.stats,
         ovr: rival.ovr,
+        aiStyle,
         appearance: {
           gender: rival.gender || 'male',
           skin: rival.skin,
@@ -361,8 +380,13 @@
           this.player,
           this.opponent,
           this.mode,
-          this.isDoubles ? { partner: this.partner, opp2: this.opp2 } : null
+          this.isDoubles ? { partner: this.partner, opp2: this.opp2 } : null,
+          config.lighting || 'day'
         );
+      }
+      if (config.isRivalry && this.mode === 'match') {
+        this._showBanner(`🔥 EZELİ REKABET: ${this.rival.name}!`, '#f97316', 2.0);
+        this._setCommentary(`🔥 EZELİ REKABET MAÇI! ${this.rival.name} karşısında zafer +%20 Prestij SP kazandırır!`);
       }
 
       this.running = true;
@@ -1184,19 +1208,19 @@
       const chargeSlow = this.player.charging ? 0.84 : 1.0;
       const moveSpeed = (1.36 + ((spdStat - 50) / 49) * 0.58) * stamFactor * chargeSlow;
 
-      // Soft Footwork Assist ONLY while actively charging a shot or moving toward the ball
-      // (Never drags the player forward automatically when standing still!)
+      // Soft Footwork Assist (in 'high' mobile semi-auto mode, glides smoothly toward incoming balls even without joystick!)
       let assistX = 0;
       let assistY = 0;
       if (this.phase === 'rally' && this.ball.active && this.ball.lastHitter !== 'player' && this.ball.vy > 0) {
-        if (this.player.charging || len > 0.1) {
+        const autoGlide = this.runAssist === 'high';
+        if (autoGlide || this.player.charging || len > 0.1) {
           const tx = this.ball.targetX;
           const ty = Math.min(1.22, this.ball.targetY + 0.14);
           const dx = tx - this.player.x;
           const dy = ty - this.player.y;
           const d = Math.hypot(dx, dy);
           if (d > 0.08) {
-            const assistStrength = this.player.charging ? 0.45 : 0.22;
+            const assistStrength = autoGlide && len <= 0.1 ? 0.72 : this.player.charging ? 0.45 : 0.22;
             assistX = (dx / d) * moveSpeed * assistStrength;
             assistY = (dy / d) * moveSpeed * assistStrength * 0.85;
           }
@@ -1272,11 +1296,13 @@
       const isFault = Math.random() < baseFaultRate;
 
       const targetX = boxSign * (0.25 + Math.random() * 0.56);
+      const isBigServer = this.opponent.aiStyle === 'big_server';
       const targetY = isFault ? 0.66 : isSecondServe ? 0.30 + Math.random() * 0.14 : 0.34 + Math.random() * 0.14;
-      const flightTime = (isSecondServe ? 0.94 : 0.86 - skill * 0.22) * (isFault ? 0.92 : 1.0);
+      const flightTime = (isSecondServe ? 0.94 : (0.86 - skill * 0.22) * (isBigServer ? 0.90 : 1.0)) * (isFault ? 0.92 : 1.0);
 
       this.opponent.swingTimer = 0.24;
       this.opponent.swingSide = 1;
+      this.opponent.rushNet = this.opponent.aiStyle === 'serve_volley' && !isSecondServe && Math.random() < 0.65;
       this._launchBall(this.opponent.x, this.opponent.y + 0.05, 0.34, targetX, targetY, flightTime, isSecondServe ? 'slice' : 'topspin', 'opponent', !isSecondServe && skill > 0.7 ? 'perfect' : 'good', true, side);
       this.phase = 'rally';
       CourtSZN.audio.playHit('good', true);
@@ -1293,9 +1319,9 @@
         ai.aiTargetX = Math.max(-1.28, Math.min(1.28, this.ball.targetX));
         ai.aiTargetY = Math.max(-1.26, Math.min(-0.22, this.ball.targetY - 0.08));
       } else {
-        // Recover cleanly toward center baseline
+        // Recover cleanly toward center baseline (or rush the net for Serve-and-Volley specialists!)
         ai.aiTargetX = 0;
-        ai.aiTargetY = -0.96;
+        ai.aiTargetY = ai.rushNet ? -0.46 : ai.aiStyle === 'clay_grinder' ? -1.06 : -0.96;
       }
 
       const dx = ai.aiTargetX - ai.x;
@@ -1305,7 +1331,8 @@
       // Authentic Opponent Stamina Drain & Fatigue Factor!
       const aiStamStat = (ai.stats && ai.stats.stamina) || ai.ovr;
       const aiStamFactor = 0.84 + 0.16 * ((ai.stamina || 100) / 100);
-      const aiSpeed = (0.86 + ((ai.stats.speed - 50) / 49) * 0.66) * this.diffMult.speed * aiStamFactor;
+      const styleSpeedBonus = ai.aiStyle === 'counterpuncher' ? 1.04 : 1.0;
+      const aiSpeed = (0.86 + ((ai.stats.speed - 50) / 49) * 0.66) * this.diffMult.speed * aiStamFactor * styleSpeedBonus;
       if (distToTarget > 0.04) {
         const step = Math.min(distToTarget, aiSpeed * dt);
         ai.vx = (dx / distToTarget) * aiSpeed;
@@ -1352,17 +1379,23 @@
 
       let shotType = 'topspin';
       let targetY = isShortBall ? 0.72 + Math.random() * 0.24 : 0.60 + Math.random() * 0.30;
-
-      if (this.player.y < 0.52 && Math.random() < 0.36 + skill * 0.24) {
+      if (ai.aiStyle === 'clay_grinder') {
+        targetY = Math.min(0.95, targetY + 0.08);
+      }
+      if (ai.y > -0.56 && this.ball.bounces === 0) {
+        shotType = 'volley';
+        targetY = 0.56 + Math.random() * 0.24;
+      } else if (this.player.y < 0.52 && Math.random() < 0.36 + skill * 0.24) {
         shotType = 'lob';
         targetY = 0.88;
-      } else if (this.player.y > 1.04 && skill > 0.55 && Math.random() < 0.14) {
+      } else if (this.player.y > 1.02 && (ai.aiStyle === 'drop_artist' ? Math.random() < 0.26 : skill > 0.55 && Math.random() < 0.14)) {
         shotType = 'drop';
         targetY = 0.25 + Math.random() * 0.10;
-      } else if (skill > 0.42 && Math.random() < 0.16) {
+      } else if (skill > 0.42 && Math.random() < (ai.aiStyle === 'serve_volley' ? 0.24 : 0.16)) {
         shotType = 'slice';
         targetY = 0.44 + Math.random() * 0.22;
       }
+      ai.rushNet = ai.aiStyle === 'serve_volley' && (isShortBall || shotType === 'slice') && Math.random() < 0.55;
 
       // Authentic Forced + Unforced Error & Rally Fatigue Model (challenging yet human — never an infinite 0%-error wall!)
       const isHeavyIncoming = this.ball.quality === 'perfect' || this.ball.shotType === 'smash' || this.ball.shotType === 'volley';
@@ -2108,6 +2141,7 @@
         challenges: this.score.challenges,
         challengePrompt: this.phase === 'challenge_prompt' ? this.pendingChallenge : null,
         stamina: Math.round(this.player.stamina),
+        oppStamina: Math.round(this.opponent.stamina || 100),
         grade: grade.label,
         gradeColor: grade.color,
         gradeMult: grade.mult,

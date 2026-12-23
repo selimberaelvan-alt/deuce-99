@@ -2003,3 +2003,334 @@ body.mobile-native .title-meta-row {
   gap: 10px;
   flex-wrap: wrap;
 }
+
+/* ==================== LIVE 8-PLAYER BRACKET, OPP STAMINA & RECORDS ==================== */
+.sb-name-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.opp-stam-track {
+  display: block;
+  width: 58px;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.opp-stam-fill {
+  display: block;
+  height: 100%;
+  background: #38bdf8;
+  transition: width 0.2s ease;
+}
+
+.bracket-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.bracket-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 5px;
+}
+
+.bracket-lbl {
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--muted);
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+
+.bracket-match {
+  background: rgba(2, 6, 23, 0.72);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 4px 6px;
+  font-size: 10px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.bracket-match .bm-win {
+  color: var(--green-bright);
+  font-weight: 800;
+}
+
+.bracket-match small {
+  color: var(--gold);
+  margin-left: 3px;
+}
+
+.records-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 8px;
+}
+
+.pause-btn-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* Mobile Touch Button Size Presets */
+.floating-touch-hud.btn-size-sm .circle-shot-pad {
+  transform: scale(0.84);
+  transform-origin: bottom right;
+}
+
+.floating-touch-hud.btn-size-lg .circle-shot-pad {
+  transform: scale(1.16);
+  transform-origin: bottom right;
+}
+
+/* ==================== ZERO-SCROLL COMPACT MOBILE LANDSCAPE MENUS ==================== */
+@media (max-height: 540px), (pointer: coarse) and (orientation: landscape) {
+  body {
+    overflow: hidden;
+  }
+
+  .app-shell {
+    padding: 4px 8px;
+    height: 100dvh;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  #screen-hub,
+  #screen-creator {
+    height: calc(100dvh - 8px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  #screen-hub .top-bar,
+  #screen-creator .top-bar {
+    padding: 4px 10px;
+    margin-bottom: 6px;
+    min-height: 34px;
+    flex-shrink: 0;
+  }
+
+  #screen-hub .hub-layout {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: 200px 1fr;
+    gap: 8px;
+    overflow: hidden;
+  }
+
+  #screen-hub .hub-layout > aside.card {
+    padding: 8px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  #screen-hub .hub-layout > main.card {
+    padding: 8px 10px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #screen-hub .player-card-header {
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  #screen-hub #hub-portrait {
+    width: 46px;
+    height: 46px;
+  }
+
+  #screen-hub .player-meta h2 {
+    font-size: 13px;
+  }
+
+  #screen-hub .career-kpis {
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+
+  #screen-hub .career-kpis .kpi {
+    padding: 4px;
+  }
+
+  #screen-hub .career-kpis .kpi .val {
+    font-size: 12px;
+  }
+
+  #screen-hub .mini-stats {
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+  }
+
+  #screen-hub .mini-stat {
+    padding: 2px 5px;
+    font-size: 10px;
+  }
+
+  #screen-hub .tabs {
+    gap: 5px;
+    margin-bottom: 7px;
+    flex-shrink: 0;
+  }
+
+  #screen-hub .tab-btn {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+
+  #screen-hub #hub-calendar-header {
+    padding: 6px 10px;
+    margin-bottom: 6px !important;
+  }
+
+  #screen-hub .cal-week-strip {
+    margin-top: 5px;
+    gap: 3px;
+  }
+
+  #screen-hub .cal-week-dot {
+    height: 18px;
+    font-size: 9px;
+  }
+
+  #screen-hub .calendar-events-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  #screen-hub .event-card {
+    padding: 7px 8px;
+  }
+
+  #screen-hub .event-card h4 {
+    font-size: 12px !important;
+    margin: 4px 0 2px !important;
+  }
+
+  #screen-hub .week-extras-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 6px !important;
+  }
+
+  #screen-hub .extra-card {
+    padding: 7px 8px;
+  }
+
+  #screen-hub .news-feed {
+    display: none;
+  }
+
+  /* Compact Zero-Scroll Creator on Landscape Mobile */
+  #screen-creator > .card {
+    flex: 1;
+    min-height: 0;
+    padding: 8px 10px;
+    overflow-y: auto;
+  }
+
+  #screen-creator .creator-grid {
+    grid-template-columns: 155px 1fr;
+    gap: 10px;
+  }
+
+  #screen-creator #creator-portrait {
+    width: 84px;
+    height: 84px;
+  }
+
+  #screen-creator .arch-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+  }
+
+  #screen-creator .arch-card {
+    padding: 5px 6px;
+  }
+
+  #screen-creator .arch-card p {
+    display: none;
+  }
+
+  /* Compact Zero-Scroll Quick Match & Result Modals on Landscape Mobile */
+  .modal-card.pre-match-modal {
+    max-width: 96vw;
+    width: 96vw;
+    max-height: 94dvh;
+    padding: 8px 12px;
+    overflow-y: auto;
+  }
+
+  .pre-match-modal .vs-grid {
+    margin-bottom: 6px;
+    gap: 6px;
+  }
+
+  .pre-match-modal .vs-card {
+    padding: 5px 8px;
+  }
+
+  .pre-match-modal #quick-p-portrait,
+  .pre-match-modal #quick-r-portrait {
+    width: 38px;
+    height: 38px;
+  }
+
+  .pre-match-modal .setup-section {
+    margin-bottom: 6px;
+  }
+
+  .pre-match-modal .opt-pill {
+    padding: 4px 7px;
+    font-size: 11px;
+  }
+
+  .pre-match-modal #btn-quick-start {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+
+  .modal-card {
+    max-height: 94dvh;
+    padding: 10px 14px;
+    overflow-y: auto;
+  }
+
+  .result-banner {
+    padding: 8px;
+    margin-bottom: 8px;
+  }
+
+  .result-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+
+  .result-grid .kpi {
+    padding: 5px;
+  }
+
+  .reward-box {
+    padding: 6px 10px;
+    margin-bottom: 8px;
+  }
+}

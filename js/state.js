@@ -52,7 +52,45 @@
     if (!c.seasonStats) c.seasonStats = { wins: 0, losses: 0, titles: 0, startRank: c.rank || 500 };
     if (typeof c.trainedThisWeek !== 'boolean') c.trainedThisWeek = false;
     if (!c.doublesInviteWeek) c.doublesInviteWeek = 0;
+    if (!c.surfaceStats) {
+      c.surfaceStats = {
+        hard: { w: 0, l: 0 },
+        clay: { w: 0, l: 0 },
+        grass: { w: 0, l: 0 },
+        street: { w: 0, l: 0 },
+      };
+    }
+    if (!c.totals) c.totals = { aces: 0, winners: 0, perfects: 0, clayWins: 0, aPlusGames: 0 };
+    if (!c.totals.fastestServe) c.totals.fastestServe = 0;
     return c;
+  }
+
+  function isRivalry(career, rivalId) {
+    if (!career || !career.h2h || !rivalId) return false;
+    const rec = career.h2h[rivalId];
+    return !!(rec && rec.w + rec.l >= 3);
+  }
+
+  function exportCareerCode(career) {
+    try {
+      const json = JSON.stringify(career);
+      return btoa(unescape(encodeURIComponent(json)));
+    } catch {
+      return '';
+    }
+  }
+
+  function importCareerCode(code) {
+    try {
+      const raw = decodeURIComponent(escape(atob((code || '').trim())));
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.stats || !parsed.name) return null;
+      const fixed = ensureCareerFields(parsed);
+      saveCareer(fixed);
+      return fixed;
+    } catch {
+      return null;
+    }
   }
 
   function createCareer({ name, flag, gender, archetypeId, skin, hair, shirt, headband }) {
@@ -169,11 +207,35 @@
     const fallbackPool = pool.length >= 3 ? pool : tourList;
     const sorted = [...fallbackPool].sort((a, b) => a.ovr - b.ovr);
 
-    const pickAt = (frac) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor((sorted.length - 1) * frac)))].id;
+    const pickAt = (frac) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor((sorted.length - 1) * frac)))];
+    const qfOpp = pickAt(0.25);
+    const sfOpp = pickAt(0.62);
+    const finOpp = pickAt(0.95);
+    const qualOpp = pickAt(0.06);
+    const extra1 = pickAt(0.18);
+    const extra2 = pickAt(0.45);
+    const extra3 = pickAt(0.78);
+    const extra4 = pickAt(0.86);
+
     const opponents =
       entry.status === 'qualifying'
-        ? [pickAt(0.05), pickAt(0.35), pickAt(0.68), pickAt(0.95)] // Eleme -> QF -> SF -> Final
-        : [pickAt(0.20), pickAt(0.60), pickAt(0.95)]; // QF -> SF -> Final
+        ? [qualOpp.id, qfOpp.id, sfOpp.id, finOpp.id] // Eleme -> QF -> SF -> Final
+        : [qfOpp.id, sfOpp.id, finOpp.id]; // QF -> SF -> Final
+
+    const simScore = () => ['6-3', '6-4', '7-5', '7-6'][Math.floor(Math.random() * 4)];
+    const bracket = {
+      qf: [
+        { a: career.name, b: qfOpp.name, bOvr: qfOpp.ovr, winner: null, score: '' },
+        { a: sfOpp.name, b: extra1.name, winner: sfOpp.name, score: simScore() },
+        { a: extra3.name, b: extra2.name, winner: extra3.name, score: simScore() },
+        { a: finOpp.name, b: extra4.name, winner: finOpp.name, score: simScore() },
+      ],
+      sf: [
+        { a: '?', b: sfOpp.name, winner: null, score: '' },
+        { a: extra3.name, b: finOpp.name, winner: finOpp.name, score: simScore() },
+      ],
+      final: { a: '?', b: finOpp.name, winner: null, score: '' },
+    };
 
     career.tournamentProgress = {
       active: true,
@@ -184,8 +246,10 @@
       totalRounds: opponents.length,
       isQualifying: entry.status === 'qualifying',
       opponents,
+      bracket,
       customName: ev.name,
       customSurface: ev.surface,
+      lighting: ev.lighting || (ev.id === 'w10_gs' ? 'night' : ev.id === 'w6_gs' ? 'sunset' : 'day'),
       gamesToWin: ev.gamesToWin || 3,
       setsToWin: ev.setsToWin || 1,
       rewardCoins: ev.coins,
@@ -334,19 +398,32 @@
       objectiveBonus = result.objective;
     }
 
+    // Check Rivalry Prestige Bonus (+20% SP when defeating an Ezeli Rakip!)
+    const rivalryMatch = !!(result.rival && isRivalry(career, result.rival.id));
+    if (rivalryMatch && result.won) {
+      earnedSp = Math.round(earnedSp * 1.2);
+    }
+
     career.coins += earnedCoins;
     career.sp += earnedSp;
 
-    // Update Head-to-Head (H2H) record!
+    // Update Head-to-Head (H2H) & Surface Win/Loss Records!
     if (result.rival && result.rival.id) {
       if (!career.h2h[result.rival.id]) career.h2h[result.rival.id] = { w: 0, l: 0 };
       if (result.won) career.h2h[result.rival.id].w += 1;
       else career.h2h[result.rival.id].l += 1;
     }
+    const surfKey = result.surface || 'hard';
+    if (!career.surfaceStats[surfKey]) career.surfaceStats[surfKey] = { w: 0, l: 0 };
+    if (result.won) career.surfaceStats[surfKey].w += 1;
+    else career.surfaceStats[surfKey].l += 1;
 
     career.totals.aces += result.stats.aces || 0;
     career.totals.winners += result.stats.winners || 0;
     career.totals.perfects += result.stats.perfects || 0;
+    if ((result.stats.fastestServe || 0) > (career.totals.fastestServe || 0)) {
+      career.totals.fastestServe = result.stats.fastestServe;
+    }
     if (result.grade === 'A+') career.totals.aPlusGames += 1;
 
     let rankDelta = 0;
@@ -373,6 +450,24 @@
       // Advance Tournament Round or finish week!
       if (result.isTournament && tp && tp.active) {
         const lastRound = (tp.totalRounds || 3) - 1;
+        // Update live 8-player bracket progression!
+        if (tp.bracket) {
+          const offset = tp.isQualifying ? 1 : 0;
+          const mainRd = tp.round - offset;
+          const scoreStr = `${result.pGames}-${result.oGames}`;
+          if (mainRd === 0) {
+            tp.bracket.qf[0].winner = career.name;
+            tp.bracket.qf[0].score = scoreStr;
+            tp.bracket.sf[0].a = career.name;
+          } else if (mainRd === 1) {
+            tp.bracket.sf[0].winner = career.name;
+            tp.bracket.sf[0].score = scoreStr;
+            tp.bracket.final.a = career.name;
+          } else if (mainRd === 2) {
+            tp.bracket.final.winner = career.name;
+            tp.bracket.final.score = scoreStr;
+          }
+        }
         if (tp.round < lastRound) {
           tp.round += 1;
           career.news.unshift(`✅ ${tp.customName}: ${result.rival.name} elendi! Sıradaki tur başlıyor.`);
@@ -431,6 +526,7 @@
       newBadges,
       objectiveBonus,
       seasonSummary,
+      rivalryMatch,
     };
   }
 
@@ -444,6 +540,9 @@
     loadCareer,
     saveCareer,
     deleteCareer,
+    isRivalry,
+    exportCareerCode,
+    importCareerCode,
     getCurrentCalendarWeek,
     getTournamentEntryStatus,
     startCalendarEvent,
