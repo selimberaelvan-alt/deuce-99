@@ -24,12 +24,12 @@
           <div class="title-brand-row">
             <img src="icon.png" alt="DEUCE Logo" class="title-app-icon" />
             <div>
-              <div class="logo-kicker">3D PIXEL TENNIS TOUR</div>
+              <div class="logo-kicker">GRAND SLAM TENNIS TOUR</div>
               <h1 class="logo-main" style="margin-top:4px;">DEU<span>CE</span></h1>
             </div>
           </div>
           <p class="title-v3-tagline">
-            Gerçek ATP &amp; WTA sezon takvimi, 200 pro tenisçi, Grand Slam elemeleri, Hawk-Eye ve 2v2 Çiftler.
+            Gerçek ATP &amp; WTA sezon takvimi, 300 pro tenisçi, Grand Slam elemeleri, Hawk-Eye ve 2v2 Çiftler.
           </p>
           <div id="title-career-pill" class="title-career-card hidden"></div>
         </div>
@@ -54,19 +54,26 @@
             <div class="tile-arrow">▶</div>
           </button>
 
-          <div class="menu-tile-row">
+          <div class="menu-tile-row menu-tile-row-3">
             <button id="btn-quick-match" class="menu-tile tile-blue">
               <div class="tile-icon">⚡</div>
               <div class="tile-text">
                 <strong>HIZLI MAÇ</strong>
-                <span>200 Pro • 5 Sete Kadar</span>
+                <span>300 Pro • 5 Sete Kadar</span>
               </div>
             </button>
             <button id="btn-quick-doubles" class="menu-tile tile-purple">
               <div class="tile-icon">🤝</div>
               <div class="tile-text">
                 <strong>2v2 ÇİFTLER</strong>
-                <span>Geniş Kortta Partnerle</span>
+                <span>4 Oyuncu Seç</span>
+              </div>
+            </button>
+            <button id="btn-custom-tourn" class="menu-tile tile-gold">
+              <div class="tile-icon">🏆</div>
+              <div class="tile-text">
+                <strong>ÖZEL TURNUVA</strong>
+                <span>8'li Efsaneler</span>
               </div>
             </button>
           </div>
@@ -200,11 +207,11 @@
         <!-- Right Main Area -->
         <main class="card">
           <div class="tabs">
-            <button class="tab-btn active" data-tab="play">📅 SEZON TAKVİMİ</button>
-            <button class="tab-btn" data-tab="upgrade">📈 GELİŞİM &amp; KAMP</button>
-            <button class="tab-btn" data-tab="shop">🛍️ EKİPMAN</button>
-            <button class="tab-btn" data-tab="rankings">🌍 SIRALAMA</button>
-            <button class="tab-btn" data-tab="league">🏆 KUPALAR &amp; ROZETLER</button>
+            <button class="tab-btn active" data-tab="play">TAKVİM</button>
+            <button class="tab-btn" data-tab="upgrade">GELİŞİM</button>
+            <button class="tab-btn" data-tab="shop">EKİPMAN</button>
+            <button class="tab-btn" data-tab="rankings">SIRALAMA</button>
+            <button class="tab-btn" data-tab="league">REKORLAR</button>
           </div>
 
           <!-- TAB: SEASONAL CALENDAR (ATP/WTA REAL TOUR FLOW) -->
@@ -256,6 +263,9 @@
           <div id="tab-league" class="hidden">
             <h3 style="font-size:14px; color:var(--green-bright); margin-bottom:6px;">📊 KARİYER REKORLARI &amp; ZEMİN KARNESİ</h3>
             <div id="career-records-box" class="records-grid" style="margin-bottom:12px;"></div>
+
+            <h3 style="font-size:14px; color:var(--blue); margin-bottom:6px;">📜 SON 10 MAÇ GEÇMİŞİ</h3>
+            <div id="career-match-history" class="history-list" style="margin-bottom:12px;"></div>
 
             <h3 style="font-size:14px; color:var(--gold); margin-bottom:6px;">🏟️ KARİYER LİGLERİ (SOKAK → GRAND SLAM)</h3>
             <div id="tier-ladder-list" class="tier-list"></div>
@@ -378,26 +388,30 @@
         <button id="btn-quick-cancel" class="btn btn-sm">✕ KAPAT</button>
       </div>
 
-      <!-- Tour Filter (100 Men / 100 Women / Mixed 200!) -->
+      <!-- Tour Filter (150 Men / 150 Women / Mixed 300!) -->
       <div class="setup-section" style="margin-bottom:10px;">
         <div id="pills-tour" class="pill-group">
-          <button type="button" class="opt-pill active" data-val="male">👨 Erkekler Turu (100)</button>
-          <button type="button" class="opt-pill" data-val="female">👩 Kadınlar Turu (100)</button>
-          <button type="button" class="opt-pill" data-val="mixed">⚡ Karışık (200 Pro)</button>
+          <button type="button" class="opt-pill active" data-val="male">👨 Erkekler (150)</button>
+          <button type="button" class="opt-pill" data-val="female">👩 Kadınlar (150)</button>
+          <button type="button" class="opt-pill" data-val="mixed">⚡ Karışık (300 Pro)</button>
         </div>
       </div>
 
-      <!-- Visual VS Tale-of-the-Tape Cards -->
+      <!-- Visual VS Tale-of-the-Tape Cards (Supports 2v2 Partner & 2nd Rival Selection!) -->
       <div class="vs-grid">
         <div class="vs-card">
           <div class="vs-card-top">
             <canvas id="quick-p-portrait" class="pixel-portrait" width="64" height="64"></canvas>
             <div>
-              <div style="font-size:11px; color:var(--green-bright); font-weight:700;">SENİN OYUNCUN</div>
+              <div style="font-size:11px; color:var(--green-bright); font-weight:700;">SENİN TAKIMIN</div>
               <div id="quick-p-ovr" class="sb-ovr" style="margin-top:4px; display:inline-block;">96 OVR</div>
             </div>
           </div>
-          <select id="quick-player" class="select-input" style="margin-top:8px; font-size:13px;"></select>
+          <select id="quick-player" class="select-input" style="margin-top:6px; font-size:12px;"></select>
+          <div id="quick-partner-wrap" class="hidden" style="margin-top:5px;">
+            <div style="font-size:10px; color:var(--blue); font-weight:700; margin-bottom:2px;">🤝 PARTNERİN (2v2)</div>
+            <select id="quick-partner" class="select-input" style="font-size:12px;"></select>
+          </div>
         </div>
 
         <div class="vs-badge pixel-font">VS</div>
@@ -406,11 +420,15 @@
           <div class="vs-card-top">
             <canvas id="quick-r-portrait" class="pixel-portrait" width="64" height="64"></canvas>
             <div>
-              <div style="font-size:11px; color:var(--orange); font-weight:700;">RAKİP</div>
+              <div style="font-size:11px; color:var(--orange); font-weight:700;">RAKİP TAKIM</div>
               <div id="quick-r-ovr" class="sb-ovr" style="margin-top:4px; display:inline-block;">98 OVR</div>
             </div>
           </div>
-          <select id="quick-rival" class="select-input" style="margin-top:8px; font-size:13px;"></select>
+          <select id="quick-rival" class="select-input" style="margin-top:6px; font-size:12px;"></select>
+          <div id="quick-rival2-wrap" class="hidden" style="margin-top:5px;">
+            <div style="font-size:10px; color:var(--orange); font-weight:700; margin-bottom:2px;">🤝 2. RAKİP (2v2)</div>
+            <select id="quick-rival2" class="select-input" style="font-size:12px;"></select>
+          </div>
         </div>
       </div>
 
@@ -459,6 +477,62 @@
 
       <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
         <button id="btn-quick-start" class="btn btn-primary btn-lg" style="width:100%;">▶ KORTA ÇIK &amp; BAŞLA</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom 8-Player Tournament Setup Modal -->
+  <div id="modal-custom-tourn" class="modal-backdrop hidden">
+    <div class="modal-card pre-match-modal" style="max-width:680px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <h2 style="margin:0; font-size:16px;">🏆 ÖZEL 8'Lİ TURNUVA KURUCU</h2>
+        <div style="display:flex; gap:6px;">
+          <button id="btn-ct-legends" class="btn btn-sm btn-gold">🎲 EFSANELER</button>
+          <button id="btn-ct-cancel" class="btn btn-sm">✕ KAPAT</button>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; justify-content:space-between;">
+        <div id="ct-pills-tour" class="pill-group">
+          <button type="button" class="opt-pill active" data-val="male">👨 Erkek</button>
+          <button type="button" class="opt-pill" data-val="female">👩 Kadın</button>
+          <button type="button" class="opt-pill" data-val="mixed">⚡ Karışık</button>
+        </div>
+        <div id="ct-pills-surface" class="pill-group">
+          <button type="button" class="opt-pill active" data-val="hard">Sert</button>
+          <button type="button" class="opt-pill" data-val="clay">Toprak</button>
+          <button type="button" class="opt-pill" data-val="grass">Çim</button>
+        </div>
+        <div id="ct-pills-lighting" class="pill-group">
+          <button type="button" class="opt-pill active" data-val="day">☀️</button>
+          <button type="button" class="opt-pill" data-val="sunset">🌅</button>
+          <button type="button" class="opt-pill" data-val="night">🌙</button>
+        </div>
+        <div id="ct-pills-diff" class="pill-group">
+          <button type="button" class="opt-pill" data-val="easy">Kolay</button>
+          <button type="button" class="opt-pill active" data-val="normal">Normal</button>
+          <button type="button" class="opt-pill" data-val="hard">Zor</button>
+          <button type="button" class="opt-pill" data-val="legend">Efsane</button>
+        </div>
+      </div>
+
+      <div class="ct-slots-grid" id="ct-slots-grid"></div>
+
+      <button id="btn-ct-start" class="btn btn-gold btn-lg" style="width:100%; margin-top:10px;">🏆 8'Lİ TURNUVAYI BAŞLAT</button>
+    </div>
+  </div>
+
+  <!-- Live Custom 8-Player Tournament Bracket Modal -->
+  <div id="modal-custom-bracket" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:640px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <h2 id="cb-title" style="margin:0; font-size:16px; color:var(--gold);">🏆 EFSANELER KUPASI</h2>
+        <button id="btn-cb-exit" class="btn btn-sm">✕ ÇIK</button>
+      </div>
+      <div id="cb-status-line" style="font-size:13px; color:var(--green-bright); font-weight:700; margin-bottom:6px;"></div>
+      <div id="cb-bracket-view"></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
+        <button id="btn-cb-play-next" class="btn btn-primary btn-lg" style="width:100%;">▶ SIRADAKİ MAÇI OYNA</button>
       </div>
     </div>
   </div>

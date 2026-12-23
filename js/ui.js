@@ -8,6 +8,7 @@
   let career = null;
   let engine = null;
   let isQuickMatch = false;
+  let customTourney = null;
   let titleHeroRaf = null;
   const isCapacitorApp = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   const isMobileDevice =
@@ -443,15 +444,21 @@
       const trained = !!career.trainedThisWeek;
       const hasActive = !!(tp && tp.active);
 
+      const partnerOpts = invite && invite.partners
+        ? invite.partners
+            .map((p) => `<option value="${p.id}">${p.name} (${p.ovr} OVR • ${p.style})</option>`)
+            .join('')
+        : '';
+
       const inviteCard = invite
         ? `
           <div class="extra-card">
-            <div>
-              <div style="font-size:11px; color:var(--purple); font-weight:800;">🤝 HAFTALIK 2v2 ÇİFTLER DAVETİ</div>
-              <div style="font-size:13px; font-weight:700; margin-top:2px;">${invite.partner.name} (${invite.partner.ovr} OVR) seni partner olarak çağırıyor!</div>
-              <div style="font-size:12px; color:var(--muted);">Rakip Takım: ${invite.rival.name} (${invite.rival.ovr} OVR) &amp; Partneri</div>
+            <div style="flex:1; min-width:170px;">
+              <div style="font-size:11px; color:var(--purple); font-weight:800;">🤝 HAFTALIK 2v2 ÇİFTLER (PARTNERİNİ SEÇ)</div>
+              <select id="hub-doubles-partner" class="select-input" style="margin-top:4px; font-size:11px; padding:4px 6px;">${partnerOpts}</select>
+              <div style="font-size:11px; color:var(--muted); margin-top:3px;">Rakip: ${invite.rival.name} (${invite.rival.ovr}) &amp; ${(invite.rival2 && invite.rival2.name) || 'Partneri'}</div>
             </div>
-            <button id="btn-accept-doubles" class="btn btn-sm btn-purple" ${hasActive ? 'disabled' : ''}>🤝 DAVETİ KABUL ET</button>
+            <button id="btn-accept-doubles" class="btn btn-sm btn-purple" ${hasActive ? 'disabled' : ''}>🤝 2v2 OYNA</button>
           </div>
         `
         : `
@@ -484,12 +491,16 @@
         accBtn.onclick = () => {
           CourtSZN.audio.playClick();
           const tier = CourtSZN.data.TIERS[career.tier] || CourtSZN.data.TIERS[0];
+          const selPartnerId = $('hub-doubles-partner') ? $('hub-doubles-partner').value : null;
+          const chosenPartner =
+            (invite.partners && invite.partners.find((p) => p.id === selPartnerId)) || invite.partner;
           const obj = pickMatchObjective((career.week || 1) + 7);
           launchMatch({
             mode: 'match',
             isDoubles: true,
-            partner: invite.partner,
+            partner: chosenPartner,
             rival: invite.rival,
+            rival2: invite.rival2 || null,
             surfaceId: weekDef && weekDef.events[0] ? weekDef.events[0].surface : tier.surface,
             gamesToWin: 3,
             setsToWin: 1,
@@ -525,8 +536,8 @@
     if (titleEl) {
       titleEl.textContent =
         career.gender === 'female'
-          ? '🌍 KADINLAR DÜNYA SIRALAMASI (WTA TOP 100)'
-          : '🌍 ERKEKLER DÜNYA SIRALAMASI (ATP TOP 100)';
+          ? '🌍 KADINLAR DÜNYA SIRALAMASI (WTA TOP 150)'
+          : '🌍 ERKEKLER DÜNYA SIRALAMASI (ATP TOP 150)';
     }
     const rows = CourtSZN.state.getWorldLeaderboard(career);
     wrap.innerHTML = rows
@@ -682,6 +693,28 @@
       `;
     }
 
+    const histBox = $('career-match-history');
+    if (histBox && career) {
+      const hist = career.matchHistory || [];
+      if (!hist.length) {
+        histBox.innerHTML = `<div style="font-size:12px; color:var(--muted); padding:6px;">Henüz tamamlanmış kariyer maçı yok. İlk maçını oyna!</div>`;
+      } else {
+        histBox.innerHTML = hist
+          .map(
+            (m) => `
+          <div class="hist-row ${m.won ? 'win' : 'lose'}">
+            <span class="pill" style="font-size:10px; color:${m.won ? 'var(--green-bright)' : 'var(--red)'}">${m.won ? 'G' : 'M'}</span>
+            <strong>${m.rivalName}</strong>
+            <span style="color:var(--muted); font-size:11px;">(${m.rivalOvr}) • ${m.eventName}</span>
+            <span style="margin-left:auto; font-weight:800; color:${m.won ? 'var(--green-bright)' : '#f87171'}">${m.score}</span>
+            <span class="pill" style="font-size:10px;">${m.grade}</span>
+          </div>
+        `
+          )
+          .join('');
+      }
+    }
+
     const list = $('tier-ladder-list');
     list.innerHTML = CourtSZN.data.TIERS.map((t) => {
       const unlocked = career.tier >= t.id;
@@ -772,7 +805,7 @@
     };
   }
 
-  function launchMatch({ mode, rival, partner, objective, surfaceId, lighting, isRivalry, gamesToWin, setsToWin, difficulty, isTournament, tournamentRound, quick, isDoubles, customPlayer }) {
+  function launchMatch({ mode, rival, rival2, partner, objective, surfaceId, lighting, isRivalry, gamesToWin, setsToWin, difficulty, isTournament, tournamentRound, quick, isDoubles, customPlayer }) {
     isQuickMatch = !!quick;
     showScreen('match');
     $('modal-pause').classList.add('hidden');
@@ -791,6 +824,7 @@
       player: buildPlayerPayload(customPlayer || null),
       partner: partner || null,
       rival,
+      rival2: rival2 || null,
       objective: objective || null,
       surfaceId,
       lighting: lighting || 'day',
@@ -1055,6 +1089,35 @@
         `);
       }
       extrasEl.innerHTML = notes.join('');
+    } else if (customTourney && customTourney.active) {
+      rewardsEl.classList.add('hidden');
+      const sc = `${result.pGames}-${result.oGames}`;
+      const ct = customTourney;
+      if (result.won) {
+        if (ct.round === 0) {
+          ct.bracket.qf[0].winner = ct.player.name;
+          ct.bracket.qf[0].score = sc;
+          ct.bracket.sf[0].a = ct.player.name;
+          ct.round = 1;
+          extrasEl.innerHTML = `<div class="pill" style="color:var(--green-bright);">✅ YARI FİNALE YÜKSELDİN!</div>`;
+        } else if (ct.round === 1) {
+          ct.bracket.sf[0].winner = ct.player.name;
+          ct.bracket.sf[0].score = sc;
+          ct.bracket.final.a = ct.player.name;
+          ct.round = 2;
+          extrasEl.innerHTML = `<div class="pill" style="color:var(--gold);">🏆 FİNALE YÜKSELDİN!</div>`;
+        } else {
+          ct.bracket.final.winner = ct.player.name;
+          ct.bracket.final.score = sc;
+          ct.champion = ct.player.name;
+          ct.active = false;
+          extrasEl.innerHTML = `<div class="pill" style="color:var(--gold); font-size:13px;">🏆 ÖZEL TURNUVA ŞAMPİYONU: ${ct.player.name}!</div>`;
+        }
+      } else {
+        ct.eliminated = true;
+        ct.active = false;
+        extrasEl.innerHTML = `<div class="pill" style="color:var(--red);">❌ Özel Turnuvadan elendin!</div>`;
+      }
     } else {
       rewardsEl.classList.add('hidden');
       extrasEl.innerHTML = `<div style="text-align:center; color:var(--muted); font-size:13px;">Hızlı Maç tamamlandı. Ödül ve sıralama için Kariyer modunu oyna!</div>`;
@@ -1154,9 +1217,17 @@
       });
     };
 
+    const syncDoublesPickers = () => {
+      const isDbl = quickCfg.format === 'doubles';
+      if ($('quick-partner-wrap')) $('quick-partner-wrap').classList.toggle('hidden', !isDbl);
+      if ($('quick-rival2-wrap')) $('quick-rival2-wrap').classList.toggle('hidden', !isDbl);
+    };
+
     const populateQuickRosters = () => {
       const pSel = $('quick-player');
       const rSel = $('quick-rival');
+      const ptSel = $('quick-partner');
+      const r2Sel = $('quick-rival2');
       const pool =
         quickCfg.tour === 'female'
           ? CourtSZN.data.WOMEN_RIVALS
@@ -1172,19 +1243,31 @@
         : '';
       pSel.innerHTML = myOpt + proOpts;
       rSel.innerHTML = proOpts;
+      if (ptSel) ptSel.innerHTML = proOpts;
+      if (r2Sel) r2Sel.innerHTML = proOpts;
 
       if (quickCfg.tour === 'female') {
         pSel.value = career && career.gender === 'female' ? '__career__' : 'w3'; // İga Şivontek
         rSel.value = 'w1'; // Serena Vilyams
+        if (ptSel) ptSel.value = 'w5'; // Koko Gof
+        if (r2Sel) r2Sel.value = 'w9'; // Venüs Vilyams
+      } else if (quickCfg.tour === 'mixed') {
+        pSel.value = 'm3'; // Karlos Alkaras
+        rSel.value = 'm1'; // Nole Kovaç
+        if (ptSel) ptSel.value = 'w3'; // İga Şivontek
+        if (r2Sel) r2Sel.value = 'w1'; // Serena Vilyams
       } else {
         pSel.value = career && career.gender !== 'female' ? '__career__' : 'm3'; // Karlos Alkaras
         rSel.value = 'm1'; // Nole Kovaç
+        if (ptSel) ptSel.value = 'm5'; // Rafa Nadel
+        if (r2Sel) r2Sel.value = 'm2'; // Roger Feder
       }
+      syncDoublesPickers();
       updateQuickPortraits();
     };
 
     wirePills('pills-tour', 'tour', populateQuickRosters);
-    wirePills('pills-format', 'format');
+    wirePills('pills-format', 'format', syncDoublesPickers);
     wirePills('pills-surface', 'surface');
     wirePills('pills-lighting', 'lighting');
     wirePills('pills-difficulty', 'difficulty');
@@ -1245,6 +1328,9 @@
       const chosenPlayerId = $('quick-player').value;
       const customPlayer = chosenPlayerId === '__career__' ? null : findPro(chosenPlayerId);
       const rival = findPro($('quick-rival').value);
+      const isDoubles = quickCfg.format === 'doubles';
+      const partner = isDoubles && $('quick-partner') ? findPro($('quick-partner').value) : null;
+      const rival2 = isDoubles && $('quick-rival2') ? findPro($('quick-rival2').value) : null;
 
       const lenMap = {
         quick3: { gamesToWin: 3, setsToWin: 1 },
@@ -1258,13 +1344,15 @@
       launchMatch({
         mode: 'match',
         rival,
+        rival2,
+        partner,
         surfaceId: quickCfg.surface,
         lighting: quickCfg.lighting || 'day',
         gamesToWin: lm.gamesToWin,
         setsToWin: lm.setsToWin,
         difficulty: quickCfg.difficulty,
         quick: true,
-        isDoubles: quickCfg.format === 'doubles',
+        isDoubles,
         customPlayer,
       });
     };
@@ -1509,9 +1597,187 @@
       CourtSZN.audio.playClick();
       if (engine) engine.stop();
       $('modal-result').classList.add('hidden');
+      if (customTourney) {
+        openCustomBracketModal();
+        return;
+      }
       if (isQuickMatch && !career) initTitle();
       else openHub('play');
     };
+
+    // ==================== CUSTOM 8-PLAYER TOURNAMENT BUILDER ====================
+    const ctCfg = { tour: 'male', surface: 'hard', lighting: 'day', difficulty: 'normal' };
+    const wireCtPills = (groupId, key, onChange) => {
+      const grp = $(groupId);
+      if (!grp) return;
+      grp.querySelectorAll('.opt-pill').forEach((btn) => {
+        btn.onclick = () => {
+          CourtSZN.audio.playClick();
+          ctCfg[key] = btn.dataset.val;
+          grp.querySelectorAll('.opt-pill').forEach((b) => b.classList.toggle('active', b === btn));
+          if (onChange) onChange();
+        };
+      });
+    };
+
+    const getCtPool = () => {
+      const pool =
+        ctCfg.tour === 'female'
+          ? CourtSZN.data.WOMEN_RIVALS
+          : ctCfg.tour === 'mixed'
+          ? CourtSZN.data.ALL_RIVALS
+          : CourtSZN.data.MEN_RIVALS;
+      return [...pool].sort((a, b) => b.ovr - a.ovr || a.rank - b.rank);
+    };
+
+    const populateCustomSlots = (shuffleLegends = false) => {
+      const grid = $('ct-slots-grid');
+      if (!grid) return;
+      const sorted = getCtPool();
+      const opts = sorted.map((r) => `<option value="${r.id}">#${r.rank} ${r.name} (${r.ovr})</option>`).join('');
+      const topPool = sorted.slice(0, Math.min(20, sorted.length));
+      if (shuffleLegends) topPool.sort(() => Math.random() - 0.5);
+
+      grid.innerHTML = Array.from({ length: 8 }, (_, i) => {
+        const lbl = i === 0 ? '⭐ SENİN OYUNCUN' : `OYUNCU #${i + 1}`;
+        return `
+          <div class="ct-slot">
+            <label>${lbl}</label>
+            <select id="ct-p${i}" class="select-input" style="font-size:11px; padding:4px 6px;">${opts}</select>
+          </div>
+        `;
+      }).join('');
+
+      for (let i = 0; i < 8; i++) {
+        const sel = $(`ct-p${i}`);
+        if (sel && topPool[i]) sel.value = topPool[i].id;
+      }
+    };
+
+    wireCtPills('ct-pills-tour', 'tour', () => populateCustomSlots(false));
+    wireCtPills('ct-pills-surface', 'surface');
+    wireCtPills('ct-pills-lighting', 'lighting');
+    wireCtPills('ct-pills-diff', 'difficulty');
+
+    const openCustomBracketModal = () => {
+      const modal = $('modal-custom-bracket');
+      const view = $('cb-bracket-view');
+      const statusEl = $('cb-status-line');
+      const playBtn = $('btn-cb-play-next');
+      if (!modal || !customTourney) return;
+      const ct = customTourney;
+      const br = ct.bracket;
+      const mBox = (m) => `
+        <div class="bracket-match">
+          <div class="${m.winner === m.a ? 'bm-win' : ''}">${m.a}</div>
+          <div class="${m.winner === m.b ? 'bm-win' : ''}">${m.b} ${m.score ? `<small>${m.score}</small>` : ''}</div>
+        </div>
+      `;
+      view.innerHTML = `
+        <div class="bracket-grid">
+          <div class="bracket-col"><div class="bracket-lbl">ÇEYREK FİNAL</div>${br.qf.map(mBox).join('')}</div>
+          <div class="bracket-col"><div class="bracket-lbl">YARI FİNAL</div>${br.sf.map(mBox).join('')}</div>
+          <div class="bracket-col"><div class="bracket-lbl">🏆 FİNAL</div>${mBox(br.final)}</div>
+        </div>
+      `;
+      if (ct.champion) {
+        statusEl.textContent = `🏆 ŞAMPİYON: ${ct.champion}!`;
+        playBtn.classList.add('hidden');
+      } else if (ct.eliminated) {
+        statusEl.textContent = `❌ Turnuvadan elendin. Yeni bir 8'li turnuva kurabilirsin!`;
+        playBtn.classList.add('hidden');
+      } else {
+        const rdLbl = ct.round === 0 ? 'ÇEYREK FİNAL' : ct.round === 1 ? 'YARI FİNAL' : 'BÜYÜK FİNAL';
+        const nextOpp = ct.round === 0 ? ct.opponents[0] : ct.round === 1 ? ct.opponents[1] : ct.opponents[2];
+        statusEl.textContent = `▶ ${rdLbl}: ${ct.player.name} vs ${nextOpp.name} (${nextOpp.ovr} OVR)`;
+        playBtn.textContent = `▶ ${rdLbl} OYNA`;
+        playBtn.classList.remove('hidden');
+      }
+      modal.classList.remove('hidden');
+    };
+
+    if ($('btn-custom-tourn')) {
+      $('btn-custom-tourn').onclick = () => {
+        CourtSZN.audio.playClick();
+        populateCustomSlots(false);
+        $('modal-custom-tourn').classList.remove('hidden');
+      };
+    }
+    if ($('btn-ct-legends')) {
+      $('btn-ct-legends').onclick = () => {
+        CourtSZN.audio.playClick();
+        populateCustomSlots(true);
+      };
+    }
+    if ($('btn-ct-cancel')) {
+      $('btn-ct-cancel').onclick = () => $('modal-custom-tourn').classList.add('hidden');
+    }
+    if ($('btn-ct-start')) {
+      $('btn-ct-start').onclick = () => {
+        CourtSZN.audio.playUpgrade();
+        $('modal-custom-tourn').classList.add('hidden');
+        const findPro = (id) => (CourtSZN.data.findRivalById ? CourtSZN.data.findRivalById(id) : CourtSZN.data.RIVALS[0]);
+        const p = Array.from({ length: 8 }, (_, i) => findPro($(`ct-p${i}`).value));
+        const simMatch = (a, b) => {
+          const w = a.ovr + Math.random() * 6 >= b.ovr + Math.random() * 6 ? a : b;
+          const sc = ['3-1', '3-2', '3-0'][Math.floor(Math.random() * 3)];
+          return { winner: w, score: sc };
+        };
+        const qf2 = simMatch(p[2], p[3]);
+        const qf3 = simMatch(p[4], p[5]);
+        const qf4 = simMatch(p[6], p[7]);
+        const sf2 = simMatch(qf3.winner, qf4.winner);
+        customTourney = {
+          active: true,
+          round: 0,
+          player: p[0],
+          opponents: [p[1], qf2.winner, sf2.winner],
+          surface: ctCfg.surface,
+          lighting: ctCfg.lighting,
+          difficulty: ctCfg.difficulty,
+          bracket: {
+            qf: [
+              { a: p[0].name, b: p[1].name, winner: null, score: '' },
+              { a: p[2].name, b: p[3].name, winner: qf2.winner.name, score: qf2.score },
+              { a: p[4].name, b: p[5].name, winner: qf3.winner.name, score: qf3.score },
+              { a: p[6].name, b: p[7].name, winner: qf4.winner.name, score: qf4.score },
+            ],
+            sf: [
+              { a: '?', b: qf2.winner.name, winner: null, score: '' },
+              { a: qf3.winner.name, b: qf4.winner.name, winner: sf2.winner.name, score: sf2.score },
+            ],
+            final: { a: '?', b: sf2.winner.name, winner: null, score: '' },
+          },
+        };
+        openCustomBracketModal();
+      };
+    }
+    if ($('btn-cb-play-next')) {
+      $('btn-cb-play-next').onclick = () => {
+        if (!customTourney || !customTourney.active) return;
+        CourtSZN.audio.playClick();
+        $('modal-custom-bracket').classList.add('hidden');
+        const ct = customTourney;
+        launchMatch({
+          mode: 'match',
+          customPlayer: ct.player,
+          rival: ct.opponents[ct.round],
+          surfaceId: ct.surface,
+          lighting: ct.lighting,
+          difficulty: ct.difficulty,
+          gamesToWin: 3,
+          setsToWin: 1,
+          quick: true,
+        });
+      };
+    }
+    if ($('btn-cb-exit')) {
+      $('btn-cb-exit').onclick = () => {
+        $('modal-custom-bracket').classList.add('hidden');
+        customTourney = null;
+        initTitle();
+      };
+    }
 
     if ($('btn-hawkeye-challenge')) {
       $('btn-hawkeye-challenge').onclick = () => {

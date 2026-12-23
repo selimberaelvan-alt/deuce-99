@@ -62,6 +62,7 @@
     }
     if (!c.totals) c.totals = { aces: 0, winners: 0, perfects: 0, clayWins: 0, aPlusGames: 0 };
     if (!c.totals.fastestServe) c.totals.fastestServe = 0;
+    if (!Array.isArray(c.matchHistory)) c.matchHistory = [];
     return c;
   }
 
@@ -207,15 +208,28 @@
     const fallbackPool = pool.length >= 3 ? pool : tourList;
     const sorted = [...fallbackPool].sort((a, b) => a.ovr - b.ovr);
 
-    const pickAt = (frac) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor((sorted.length - 1) * frac)))];
-    const qfOpp = pickAt(0.25);
-    const sfOpp = pickAt(0.62);
-    const finOpp = pickAt(0.95);
-    const qualOpp = pickAt(0.06);
-    const extra1 = pickAt(0.18);
-    const extra2 = pickAt(0.45);
-    const extra3 = pickAt(0.78);
-    const extra4 = pickAt(0.86);
+    const usedIds = new Set();
+    const pickUnique = (frac) => {
+      const start = Math.min(sorted.length - 1, Math.max(0, Math.floor((sorted.length - 1) * frac)));
+      for (let off = 0; off < sorted.length; off++) {
+        for (const dir of [1, -1]) {
+          const idx = start + off * dir;
+          if (idx >= 0 && idx < sorted.length && !usedIds.has(sorted[idx].id)) {
+            usedIds.add(sorted[idx].id);
+            return sorted[idx];
+          }
+        }
+      }
+      return sorted[start];
+    };
+    const qfOpp = pickUnique(0.25);
+    const sfOpp = pickUnique(0.62);
+    const finOpp = pickUnique(0.95);
+    const qualOpp = pickUnique(0.06);
+    const extra1 = pickUnique(0.18);
+    const extra2 = pickUnique(0.45);
+    const extra3 = pickUnique(0.78);
+    const extra4 = pickUnique(0.86);
 
     const opponents =
       entry.status === 'qualifying'
@@ -262,15 +276,21 @@
   }
 
   function getWeeklyDoublesInvite(career) {
-    // Organic partner invite on weeks 1, 3, 5, 7, 9, 11!
+    // Organic 3-candidate partner selection on weeks 1, 3, 5, 7, 9, 11!
     if ((career.week || 1) % 2 === 0) return null;
     const tourList = CourtSZN.data.getTourRivals ? CourtSZN.data.getTourRivals(career.gender) : CourtSZN.data.RIVALS;
     const eff = calcEffectiveStats(career);
     const ovr = calcOvr(eff);
     const sorted = [...tourList].sort((a, b) => Math.abs(a.ovr - ovr) - Math.abs(b.ovr - ovr));
-    const partner = sorted[(career.week + career.season) % Math.min(6, sorted.length)] || sorted[0];
-    const rival = sorted[(career.week + 2) % Math.min(8, sorted.length)] || sorted[1] || sorted[0];
-    return { partner, rival };
+    const base = (career.week + career.season) % Math.max(1, Math.min(8, sorted.length - 4));
+    const partners = [
+      sorted[base % sorted.length],
+      sorted[(base + 1) % sorted.length],
+      sorted[(base + 2) % sorted.length],
+    ].filter(Boolean);
+    const rival = sorted[(base + 3) % sorted.length] || sorted[0];
+    const rival2 = sorted[(base + 4) % sorted.length] || sorted[1] || sorted[0];
+    return { partner: partners[0], partners, rival, rival2 };
   }
 
   function buySpCamp(career, coinCost, spGain) {
@@ -425,6 +445,24 @@
       career.totals.fastestServe = result.stats.fastestServe;
     }
     if (result.grade === 'A+') career.totals.aPlusGames += 1;
+
+    // Record into Match History (Last 10 Matches Archive!)
+    const histScore =
+      result.setsToWin > 1 && result.setHistory && result.setHistory.length
+        ? result.setHistory.join(', ')
+        : `${result.pGames}-${result.oGames}`;
+    career.matchHistory.unshift({
+      won: !!result.won,
+      rivalName: (result.rival && result.rival.name) || 'Rakip',
+      rivalOvr: (result.rival && result.rival.ovr) || 70,
+      score: histScore,
+      surface: surfKey,
+      eventName: result.isTournament && tp && tp.customName ? tp.customName : '2v2 Çiftler / Tur',
+      grade: result.grade || 'B',
+      season: career.season,
+      week: career.week,
+    });
+    career.matchHistory = career.matchHistory.slice(0, 10);
 
     let rankDelta = 0;
     let wonTrophy = null;

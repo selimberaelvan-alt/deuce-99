@@ -452,6 +452,7 @@
       this.opponent.swingTimer = 0;
       this.opponent.vx = 0;
       this.opponent.vy = 0;
+      this.opponent.rushNet = false;
       this.matchStats.rallyCount = 0;
 
       // Partial stamina recovery between points (so Stamina stat truly matters over long matches!)
@@ -1449,6 +1450,8 @@
         b.shotType = shotType;
         b.quality = 'late';
         b.isServe = false;
+        b.targetX = b.x;
+        b.targetY = 0;
         b.trail = [];
         const tNet = Math.max(0.28, Math.abs(b.y) / 1.85);
         b.gravity = 1.9;

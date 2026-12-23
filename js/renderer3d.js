@@ -1407,16 +1407,18 @@
         ctx.restore();
       }
 
-      // Serve Prompt positioned cleanly near top-center (compact & unobtrusive)
+      // Serve Prompt positioned cleanly near top-center (compact & unobtrusive; orange alert on 2nd serve!)
       if (servingPrompt) {
+        const isSecondSrv = servingPrompt.startsWith('2.');
+        const promptCol = isSecondSrv ? '#f97316' : '#4ade80';
         const pw = 340, ph = 26;
         const px = (W - pw) / 2, py = 44;
         ctx.fillStyle = 'rgba(2,6,23,0.78)';
         ctx.fillRect(px, py, pw, ph);
-        ctx.strokeStyle = '#4ade80';
+        ctx.strokeStyle = promptCol;
         ctx.lineWidth = 1.5;
         ctx.strokeRect(px, py, pw, ph);
-        ctx.fillStyle = '#4ade80';
+        ctx.fillStyle = promptCol;
         ctx.font = '700 12px "Chakra Petch", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(servingPrompt, W / 2, py + 17);
