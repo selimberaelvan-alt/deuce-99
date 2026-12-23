@@ -143,10 +143,10 @@
       this.setsToWin = config.setsToWin || 1;
       this.difficulty = config.difficulty || 'normal'; // 'easy' | 'normal' | 'hard' | 'legend'
       const diffMap = {
-        easy: { speed: 0.68, react: 1.85, error: 2.35, power: 1.24 },
-        normal: { speed: 0.85, react: 1.32, error: 1.50, power: 1.10 },
-        hard: { speed: 1.02, react: 0.90, error: 0.82, power: 0.96 },
-        legend: { speed: 1.18, react: 0.62, error: 0.35, power: 0.86 },
+        easy: { speed: 0.68, react: 1.80, error: 1.95, power: 1.22 },
+        normal: { speed: 0.84, react: 1.25, error: 1.30, power: 1.08 },
+        hard: { speed: 0.96, react: 0.92, error: 0.92, power: 0.96 },
+        legend: { speed: 1.07, react: 0.72, error: 0.68, power: 0.88 },
       };
       this.diffMult = diffMap[this.difficulty] || diffMap.normal;
 
@@ -432,8 +432,10 @@
 
       // Partial stamina recovery between points (so Stamina stat truly matters over long matches!)
       const rec = 6 + ((this.player.stats.stamina - 50) / 49) * 5;
+      const oppStamStat = (this.opponent.stats && this.opponent.stats.stamina) || this.opponent.ovr;
+      const oppRec = 5 + ((oppStamStat - 50) / 49) * 4.5;
       this.player.stamina = Math.min(100, this.player.stamina + rec);
-      this.opponent.stamina = Math.min(100, this.opponent.stamina + 8);
+      this.opponent.stamina = Math.min(100, this.opponent.stamina + oppRec);
 
       if (this.score.server === 'player') {
         this.player.x = side * 0.48;
@@ -508,23 +510,30 @@
       const ctrl = this.player.stats.control;
       const srv = this.player.stats.serve;
       const stat = forServe ? (srv * 0.65 + ctrl * 0.35) : ctrl;
-      // Width scales cleanly with attribute (0.14 at 50 -> 0.26 at 99)
-      const width = 0.14 + ((stat - 50) / 49) * 0.12;
-      const center = forServe ? 0.78 : 0.75;
+      // Kick serve (Lob button) gives a wider, safer green zone — ideal for 2nd serves!
+      const kickBonus = forServe && this.player.serveType === 'kick' ? 0.075 : 0;
+      const width = 0.14 + ((stat - 50) / 49) * 0.12 + kickBonus;
+      const center = forServe ? (this.player.serveType === 'kick' ? 0.72 : 0.78) : 0.75;
       return {
-        min: Math.max(0.45, center - width * 0.5),
-        max: Math.min(0.92, center + width * 0.5),
+        min: Math.max(0.42, center - width * 0.5),
+        max: Math.min(0.93, center + width * 0.5),
       };
+    }
+
+    _haptic(pattern) {
+      try {
+        if (navigator && navigator.vibrate) navigator.vibrate(pattern);
+      } catch (_) {}
     }
 
     _handleShotPress(shotType) {
       if (this.paused || this.phase === 'match_over' || this.phase === 'point_end') return;
       CourtSZN.audio.init();
 
-      // 1. Player Serve Flow (only Topspin/Serve button starts & hits serve — not Lob!)
+      // 1. Player Serve Flow: Topspin = Flat/Power, Slice = Wide Curve, Lob = Safe Kick 2nd Serve!
       if (this.mode === 'match' && this.phase === 'serve_prep' && this.score.server === 'player') {
-        if (shotType !== 'topspin') return;
         if (this.player.servingPhase === 'ready') {
+          this.player.serveType = shotType === 'slice' ? 'slice' : shotType === 'lob' ? 'kick' : 'flat';
           this.player.servingPhase = 'meter';
           this.player.serveMeter = 0.05;
           this.player.serveDir = 1;
@@ -643,17 +652,21 @@
         if (!isFault) this.matchStats.firstServesIn++;
       }
 
+      const srvType = this.player.serveType || 'flat';
       const srvStat = this.player.stats.serve;
-      const baseTime = 0.74 - ((srvStat - 50) / 49) * 0.16;
+      const baseTime = (0.74 - ((srvStat - 50) / 49) * 0.16) * (srvType === 'kick' ? 1.14 : srvType === 'slice' ? 1.05 : 1.0);
       const flightTime =
         quality === 'perfect' ? baseTime * 0.78 : quality === 'good' ? baseTime * 0.95 : baseTime * 1.12;
 
       const kmh = Math.round(
-        (145 + ((srvStat - 50) / 49) * 58) * (quality === 'perfect' ? 1.14 : quality === 'fault' ? 1.12 : 0.92)
+        (145 + ((srvStat - 50) / 49) * 58) *
+          (srvType === 'kick' ? 0.88 : srvType === 'slice' ? 0.94 : 1.0) *
+          (quality === 'perfect' ? 1.14 : quality === 'fault' ? 1.12 : 0.92)
       );
       if (!isFault && kmh > this.matchStats.fastestServe) this.matchStats.fastestServe = kmh;
 
-      this._launchBall(this.player.x, this.player.y - 0.05, 0.34, targetX, targetY, flightTime, 'topspin', 'player', quality, true, side);
+      const serveShotKind = srvType === 'slice' ? 'slice' : 'topspin';
+      this._launchBall(this.player.x, this.player.y - 0.05, 0.34, targetX, targetY, flightTime, serveShotKind, 'player', quality, true, side);
       this.player.lastSwingQuality = quality;
       this.phase = 'rally';
 
@@ -663,15 +676,18 @@
         this.hitStop = 0.045;
         this.shakeTime = 0.14;
         this.shakeMag = 3.5;
+        this._haptic(22);
         this._spawnSparks(this.player.x, this.player.y, 0.32, '#4ade80', 12);
-        this._addPopup(this.player.x, this.player.y, 0.42, `MÜKEMMEL! ${kmh} KM/H`, '#4ade80', true);
+        const srvLbl = srvType === 'slice' ? 'SLICE' : srvType === 'kick' ? 'KİCK' : 'MÜKEMMEL';
+        this._addPopup(this.player.x, this.player.y, 0.42, `${srvLbl}! ${kmh} KM/H`, '#4ade80', true);
         this._setCommentary(`ROKET SERVİS! ${kmh} KM/H — YEŞİL ZAMANLAMA!`);
         CourtSZN.audio.playHit('perfect', true);
       } else if (isFault) {
-        this._addPopup(this.player.x, this.player.y, 0.42, 'FAZLA GÜÇ! (FAUL)', '#ef4444', false);
+        this._haptic([12, 24, 12]);
+        this._addPopup(this.player.x, this.player.y, 0.42, 'FAUL!', '#ef4444', false);
         CourtSZN.audio.playHit('late', true);
       } else {
-        this._addPopup(this.player.x, this.player.y, 0.4, `SERVİS ${kmh} KM/H`, '#facc15', false);
+        this._addPopup(this.player.x, this.player.y, 0.4, `${kmh} KM/H`, '#facc15', false);
         CourtSZN.audio.playHit('good', true);
       }
     }
@@ -739,10 +755,11 @@
         targetY = Math.max(-0.95, Math.min(-0.42, targetY - 0.08));
       }
 
-      // Slight unforced error chance only if extremely late + low stamina + high aim
+      // Slight unforced error chance only if extremely late + low stamina + high aim (respects wide doubles alleys!)
       let intentionalOut = false;
       if (quality === 'late' && this.player.stamina < 30 && Math.random() < 0.18) {
-        targetX = targetX > 0 ? 1.12 : -1.12;
+        const outX = this.isDoubles ? 1.48 : 1.12;
+        targetX = targetX > 0 ? outX : -outX;
         intentionalOut = true;
       }
 
@@ -764,27 +781,32 @@
       const statBoost = ((isVolley ? vol : pwr) - 50) / 49;
 
       let flightTime = 0.86 - statBoost * 0.17;
+      let specialTag = null;
+      let specialColor = null;
       if (effectiveShot === 'smash') {
         flightTime *= 0.64;
         this.hitStop = 0.055;
         this.shakeTime = 0.17;
         this.shakeMag = 4.2;
         this._spawnSparks(this.ball.x, this.ball.y, this.ball.z, '#f97316', 16);
-        this._addPopup(this.player.x, this.player.y, 0.44, '🔥 SMAÇ!!', '#f97316', true);
+        specialTag = 'SMAÇ!';
+        specialColor = '#f97316';
       } else if (effectiveShot === 'volley') {
         flightTime *= quality === 'perfect' ? 0.72 : 0.82;
         this.shakeTime = 0.09;
         this.shakeMag = 2.0;
         this._adjustGrade(3.5);
         this._spawnSparks(this.ball.x, this.ball.y, this.ball.z, '#22d3ee', 10);
-        this._addPopup(this.player.x, this.player.y, 0.42, '⚡ FİLE VOLESİ!', '#22d3ee', true);
+        specialTag = 'VOLE!';
+        specialColor = '#22d3ee';
       } else if (effectiveShot === 'topspin') {
         flightTime *= quality === 'perfect' ? 0.77 : quality === 'good' ? 0.94 : 1.08;
       } else if (effectiveShot === 'slice') {
         flightTime *= quality === 'perfect' ? 0.94 : 1.08;
       } else if (effectiveShot === 'drop') {
         flightTime = 0.72 - ((vol - 50) / 49) * 0.08;
-        this._addPopup(this.player.x, this.player.y, 0.40, '🪶 DROP SHOT!', '#c084fc', false);
+        specialTag = 'DROP!';
+        specialColor = '#c084fc';
       } else if (effectiveShot === 'lob') {
         flightTime = 1.32;
       }
@@ -850,12 +872,12 @@
         this.shakeTime = Math.max(this.shakeTime, 0.12);
         this.shakeMag = Math.max(this.shakeMag, 2.8);
         this.crowdExcitement = Math.min(1, this.crowdExcitement + 0.35);
+        this._haptic(effectiveShot === 'smash' ? 28 : 16);
         this._spawnSparks(this.ball.x, this.ball.y, this.ball.z, '#4ade80', 10);
-        if (this.hotStreak >= 3) {
-          this._addPopup(this.player.x, this.player.y, 0.48, `🔥 SERİ x${this.hotStreak}!`, '#facc15', true);
-        }
-        const tag = effectiveShot === 'drop' ? 'MÜKEMMEL DROP!' : effectiveShot === 'lob' ? 'ALTIN LOB!' : 'MÜKEMMEL!';
-        this._addPopup(this.player.x, this.player.y, 0.38, tag, '#4ade80', true);
+        // Single sleek combined tag (never stacks 2-3 giant popups!)
+        const baseTag = specialTag || (effectiveShot === 'lob' ? 'LOB' : 'MÜKEMMEL');
+        const streakTxt = this.hotStreak >= 3 ? ` x${this.hotStreak}` : '';
+        this._addPopup(this.player.x, this.player.y, 0.40, `${baseTag}${streakTxt}`, specialColor || '#4ade80', true);
         if (this.matchStats.rallyCount % 2 === 1) {
           this._setCommentary(pickRand(CourtSZN.data.COMMENTARY.perfect));
         }
@@ -867,12 +889,12 @@
         this.matchStats.goodShots++;
         this._adjustGrade(1.2);
         this._spawnSparks(this.ball.x, this.ball.y, this.ball.z, '#facc15', 5);
-        const tag = effectiveShot === 'drop' ? 'DROP SHOT' : effectiveShot === 'slice' ? 'SLICE' : effectiveShot === 'lob' ? 'LOB' : 'İYİ';
-        this._addPopup(this.player.x, this.player.y, 0.35, tag, '#facc15', false);
+        const tag = specialTag || (effectiveShot === 'slice' ? 'SLICE' : effectiveShot === 'lob' ? 'LOB' : 'İYİ');
+        this._addPopup(this.player.x, this.player.y, 0.38, tag, specialColor || '#facc15', false);
         CourtSZN.audio.playHit('good', false, effectiveShot);
       } else {
         this._adjustGrade(-1.5);
-        this._addPopup(this.player.x, this.player.y, 0.34, intentionalOut ? 'DIŞARI!' : 'GEÇ', '#fb923c', false);
+        this._addPopup(this.player.x, this.player.y, 0.36, intentionalOut ? 'DIŞARI!' : (specialTag || 'GEÇ'), '#fb923c', false);
         CourtSZN.audio.playHit('late', false, effectiveShot);
       }
 
@@ -1025,7 +1047,9 @@
           if (this.mode === 'drill') {
             this._setupDrillFeed();
           } else {
-            this._setupPoint(true);
+            const keepFaults = !!this._pendingSecondServe;
+            this._pendingSecondServe = false;
+            this._setupPoint(!keepFaults);
           }
         }
         return;
@@ -1047,8 +1071,8 @@
             this.player.x = Math.max(minX, Math.min(maxX, this.player.x));
           } else if (this.player.servingPhase === 'meter') {
             this.player.vx = 0;
-            // Animate BallSZN Serve Meter smoothly
-            const speed = 1.45;
+            // Animate Serve Meter smoothly (Kick serve is calmer & easier to time on 2nd serve!)
+            const speed = this.player.serveType === 'kick' ? 1.18 : 1.45;
             this.player.serveMeter += this.player.serveDir * speed * dt;
             if (this.player.serveMeter >= 1.0) {
               this.player.serveMeter = 1.0;
@@ -1266,8 +1290,8 @@
         ai.aiReactionTimer -= dt;
       } else if (this.ball.active && this.ball.vy < 0 && this.ball.lastHitter === 'player') {
         // Intercept ball at predicted bounce or deep recovery
-        ai.aiTargetX = Math.max(-1.25, Math.min(1.25, this.ball.targetX));
-        ai.aiTargetY = Math.max(-1.25, Math.min(-0.22, this.ball.targetY - 0.08));
+        ai.aiTargetX = Math.max(-1.28, Math.min(1.28, this.ball.targetX));
+        ai.aiTargetY = Math.max(-1.26, Math.min(-0.22, this.ball.targetY - 0.08));
       } else {
         // Recover cleanly toward center baseline
         ai.aiTargetX = 0;
@@ -1278,13 +1302,20 @@
       const dy = ai.aiTargetY - ai.y;
       const distToTarget = Math.hypot(dx, dy);
 
-      const aiSpeed = (0.88 + ((ai.stats.speed - 50) / 49) * 0.72) * this.diffMult.speed;
+      // Authentic Opponent Stamina Drain & Fatigue Factor!
+      const aiStamStat = (ai.stats && ai.stats.stamina) || ai.ovr;
+      const aiStamFactor = 0.84 + 0.16 * ((ai.stamina || 100) / 100);
+      const aiSpeed = (0.86 + ((ai.stats.speed - 50) / 49) * 0.66) * this.diffMult.speed * aiStamFactor;
       if (distToTarget > 0.04) {
         const step = Math.min(distToTarget, aiSpeed * dt);
         ai.vx = (dx / distToTarget) * aiSpeed;
         ai.vy = (dy / distToTarget) * aiSpeed;
         ai.x += (dx / distToTarget) * step;
         ai.y += (dy / distToTarget) * step;
+        if (distToTarget > 0.12) {
+          const drain = (1.55 - ((aiStamStat - 50) / 49) * 0.72) * dt;
+          ai.stamina = Math.max(18, (ai.stamina || 100) - drain);
+        }
       } else {
         ai.vx = 0;
         ai.vy = 0;
@@ -1293,59 +1324,110 @@
       // AI Swing check when ball enters reach on far side
       if (this.ball.active && this.ball.lastHitter === 'player' && this.ball.y < -0.05 && this.ball.bounces <= 1) {
         const bDist = Math.hypot(this.ball.x - ai.x, this.ball.y - ai.y);
-        const aiReach = Math.min(0.35, (0.22 + skill * 0.09) * Math.min(1.08, this.diffMult.speed + 0.14));
+        const aiReach = Math.min(0.32, (0.21 + skill * 0.085) * Math.min(1.04, this.diffMult.speed + 0.08));
         // Let serve bounce once before returning!
         const canReturn = !this.ball.isServe || this.ball.bounces >= 1;
         if (canReturn && bDist <= aiReach && this.ball.z <= 0.48) {
-          this._executeOpponentShot(skill);
+          this._executeOpponentShot(skill, bDist, aiReach);
         }
       }
     }
 
-    _executeOpponentShot(skill) {
+    _executeOpponentShot(skill, bDist = 0.15, aiReach = 0.28) {
       const ai = this.opponent;
       ai.swingTimer = 0.24;
       ai.swingSide = this.ball.x >= ai.x ? 1 : -1;
+      ai.stamina = Math.max(18, (ai.stamina || 100) - 2.6);
 
-      // Aim away from player smarter at higher OVR
+      // Tactical Tennis AI: attacks short balls, uses angles, occasional drop shots & lobs!
       const openSide = this.player.x > 0 ? -1 : 1;
-      const spread = 0.42 + skill * 0.44;
-      let targetX = openSide * (0.25 + Math.random() * spread);
-      if (Math.random() > 0.35 + skill * 0.5) {
-        targetX = (Math.random() - 0.5) * 1.25;
+      const isShortBall = this.ball.y > -0.58;
+      const spread = (isShortBall ? 0.56 : 0.42) + skill * 0.42;
+      let targetX = openSide * (0.28 + Math.random() * spread);
+      if (Math.random() > 0.42 + skill * 0.45) {
+        targetX = (Math.random() - 0.5) * 1.35;
       }
-      targetX = Math.max(-0.92, Math.min(0.92, targetX));
+      const maxInX = this.isDoubles ? 1.24 : 0.92;
+      targetX = Math.max(-maxInX, Math.min(maxInX, targetX));
 
       let shotType = 'topspin';
-      let targetY = 0.62 + Math.random() * 0.28;
+      let targetY = isShortBall ? 0.72 + Math.random() * 0.24 : 0.60 + Math.random() * 0.30;
 
-      if (this.player.y < 0.52 && Math.random() < 0.35 + skill * 0.25) {
+      if (this.player.y < 0.52 && Math.random() < 0.36 + skill * 0.24) {
         shotType = 'lob';
         targetY = 0.88;
-      } else if (skill > 0.45 && Math.random() < 0.16) {
+      } else if (this.player.y > 1.04 && skill > 0.55 && Math.random() < 0.14) {
+        shotType = 'drop';
+        targetY = 0.25 + Math.random() * 0.10;
+      } else if (skill > 0.42 && Math.random() < 0.16) {
         shotType = 'slice';
-        targetY = 0.42 + Math.random() * 0.22;
+        targetY = 0.44 + Math.random() * 0.22;
       }
 
-      // Slight AI unforced error chance scaled by Difficulty (respects wide doubles alleys!)
-      const underPressure = this.ball.quality === 'perfect';
-      const errorChance = Math.max(0.01, ((underPressure ? 0.18 : 0.08) - skill * 0.09) * this.diffMult.error);
+      // Authentic Forced + Unforced Error & Rally Fatigue Model (challenging yet human — never an infinite 0%-error wall!)
+      const isHeavyIncoming = this.ball.quality === 'perfect' || this.ball.shotType === 'smash' || this.ball.shotType === 'volley';
+      const isStretched = Math.abs(this.ball.x) > 0.72 || bDist > aiReach * 0.70 || Math.hypot(ai.vx, ai.vy) > 1.05;
+      const rallyFatigue = Math.max(0, (this.matchStats.rallyCount || 0) - 6) * 0.025;
+      const lowStamPenalty = (ai.stamina || 100) < 45 ? 0.075 : 0;
+
+      let baseErr = 0.095 - skill * 0.045; // 9.5% at 50 OVR -> 5.0% at 99 OVR
+      if (isHeavyIncoming) baseErr += this.ball.shotType === 'smash' ? 0.14 : 0.09;
+      if (isStretched) baseErr += 0.075;
+      if (isShortBall && Math.abs(targetX) > 0.75) baseErr += 0.04; // Going for lines carries real risk!
+      baseErr += rallyFatigue + lowStamPenalty;
+
+      const errorChance = Math.min(0.46, Math.max(0.045, baseErr * this.diffMult.error));
+      let forceNetError = false;
       if (Math.random() < errorChance) {
-        const outX = this.isDoubles ? 1.48 : 1.12;
-        targetX = targetX >= 0 ? outX : -outX;
+        const roll = Math.random();
+        if (roll < 0.36) {
+          // Into the net!
+          forceNetError = true;
+        } else if (roll < 0.70) {
+          // Slightly long past baseline!
+          targetY = 1.12 + Math.random() * 0.14;
+        } else {
+          // Wide past sideline (respecting doubles alleys!)
+          const outX = (this.isDoubles ? 1.46 : 1.10) + Math.random() * 0.10;
+          targetX = targetX >= 0 ? outX : -outX;
+        }
       }
 
       const pwrSkill = (ai.stats.power - 50) / 49;
-      let flightTime = ((1.14 - pwrSkill * 0.28) * this.diffMult.power) / this.surface.ballSpeedMult;
+      let flightTime = ((1.12 - pwrSkill * 0.26) * this.diffMult.power) / this.surface.ballSpeedMult;
+      if (isShortBall) flightTime *= 0.92;
       if (shotType === 'lob') flightTime = 1.35;
-      if (shotType === 'slice') flightTime *= 1.1;
+      if (shotType === 'slice') flightTime *= 1.08;
+      if (shotType === 'drop') flightTime = 0.76;
 
-      const quality = skill > 0.72 && Math.random() < 0.35 ? 'perfect' : 'good';
+      const quality = !forceNetError && skill > 0.70 && Math.random() < 0.34 ? 'perfect' : 'good';
       ai.lastSwingQuality = quality;
       this.matchStats.rallyCount++;
 
-      this._launchBall(this.ball.x, this.ball.y, Math.max(0.12, this.ball.z), targetX, targetY, flightTime, shotType, 'opponent', quality, false, 1);
-      CourtSZN.audio.playHit(quality, false);
+      if (forceNetError) {
+        // Launch a realistic low ball that clips directly into the net!
+        const b = this.ball;
+        b.active = true;
+        b.x = this.ball.x;
+        b.y = this.ball.y;
+        b.z = Math.max(0.10, this.ball.z);
+        b.bounces = 0;
+        b.lastHitter = 'opponent';
+        b.shotType = shotType;
+        b.quality = 'late';
+        b.isServe = false;
+        b.trail = [];
+        const tNet = Math.max(0.28, Math.abs(b.y) / 1.85);
+        b.gravity = 1.9;
+        b.spinX = 0;
+        b.vx = (targetX * 0.5 - b.x) / (tNet * 1.8);
+        b.vy = (0.04 - b.y) / tNet;
+        b.vz = (NET_HEIGHT * 0.52 - b.z + 0.5 * b.gravity * tNet * tNet) / tNet;
+        this.targetMarker.active = false;
+      } else {
+        this._launchBall(this.ball.x, this.ball.y, Math.max(0.12, this.ball.z), targetX, targetY, flightTime, shotType, 'opponent', quality, false, 1);
+      }
+      CourtSZN.audio.playHit(quality, false, shotType);
     }
 
     // 2v2 Doubles AI for Player's Partner (Net/Half coverage) & 2nd Opponent!
@@ -1420,7 +1502,7 @@
         const dx = o2.aiTargetX - o2.x;
         const dy = o2.aiTargetY - o2.y;
         const d = Math.hypot(dx, dy);
-        const spd = 0.96 + skill * 0.58;
+        const spd = (0.94 + skill * 0.52) * this.diffMult.speed;
         if (d > 0.05) {
           o2.vx = (dx / d) * spd;
           o2.vy = (dy / d) * spd;
@@ -1432,13 +1514,20 @@
 
         if (ballComing && !this.ball.isServe && this.ball.y < -0.08 && this.ball.bounces <= 1) {
           const bDist = Math.hypot(this.ball.x - o2.x, this.ball.y - o2.y);
-          if (bDist <= 0.34 && this.ball.z <= 0.5) {
+          if (bDist <= 0.32 && this.ball.z <= 0.5) {
             o2.swingTimer = 0.24;
             o2.swingSide = this.ball.x >= o2.x ? 1 : -1;
-            const tx = (Math.random() - 0.5) * 2.1;
-            const ty = 0.58 + Math.random() * 0.32;
-            const ft = (0.98 - skill * 0.20) / this.surface.ballSpeedMult;
-            this._launchBall(this.ball.x, this.ball.y, Math.max(0.14, this.ball.z), Math.max(-1.26, Math.min(1.26, tx)), ty, ft, 'topspin', 'opponent', 'good', false, 1);
+            const o2ErrChance = Math.min(0.35, ((this.ball.quality === 'perfect' ? 0.16 : 0.08) + Math.max(0, this.matchStats.rallyCount - 6) * 0.02) * this.diffMult.error);
+            let tx = (Math.random() - 0.5) * 2.1;
+            let ty = 0.58 + Math.random() * 0.32;
+            if (Math.random() < o2ErrChance) {
+              tx = tx >= 0 ? 1.48 : -1.48;
+            } else {
+              tx = Math.max(-1.26, Math.min(1.26, tx));
+            }
+            const ft = ((0.98 - skill * 0.18) * this.diffMult.power) / this.surface.ballSpeedMult;
+            this.matchStats.rallyCount++;
+            this._launchBall(this.ball.x, this.ball.y, Math.max(0.14, this.ball.z), tx, ty, ft, 'topspin', 'opponent', 'good', false, 1);
             CourtSZN.audio.playHit('good', false);
           }
         }
@@ -1710,10 +1799,14 @@
     _resolveOutOrNet(winner, label) {
       this.ball.active = false;
       CourtSZN.audio.playFault();
+      this._haptic(winner === 'opponent' ? [12, 24, 12] : 14);
       this._addPopup(this.ball.x, this.ball.y, 0.25, label, winner === 'player' ? '#4ade80' : '#ef4444', true);
       if (winner === 'opponent') {
         this.matchStats.unforcedErrors++;
         this._adjustGrade(-5);
+        this._setCommentary(label.includes('FİLE') ? 'Top filede kaldı — puan rakibe gitti.' : 'Top çizginin dışına düştü — puan rakibin.');
+      } else {
+        this._setCommentary(label.includes('FİLE') ? 'RAKİP FİLEYE TAKTI! Puan senin!' : 'RAKİP DIŞARI VURDU! Puan senin!');
       }
       this._awardPoint(winner, 'error');
     }
@@ -1982,7 +2075,10 @@
     }
 
     _addPopup(x, y, z, text, color, big = false) {
-      this.popups.push({ x, y, z, text, color, big, life: big ? 1.15 : 0.85 });
+      // Prevent popup stacking: keep at most 1 active popup per court side!
+      const isNear = y >= 0;
+      this.popups = this.popups.filter((p) => (p.y >= 0) !== isNear);
+      this.popups.push({ x, y, z, text, color, big, life: big ? 0.72 : 0.58 });
     }
 
     _showBanner(text, color = '#4ade80', duration = 1.25) {
@@ -2048,9 +2144,9 @@
           this.mode === 'match' && this.phase === 'serve_prep' && this.score.server === 'player'
             ? this.player.servingPhase === 'ready'
               ? this.score.faults === 1
-                ? `2. SERVİS — ${btnHint} İLE BAŞLAT`
-                : `SERVİS — ${btnHint} İLE TOPU AT`
-              : `YEŞİLDE ${btnHint} BAS! (YÖN VER)`
+                ? `2. SERVİS — ${btnHint} / SLICE / LOB (KİCK)`
+                : `SERVİS — ${btnHint} / SLICE / LOB`
+              : `YEŞİLDE BAS! (YÖN VER)`
             : null;
         const kAimX = (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0);
         const aimX = Math.abs(this.analog.x) > 0.12 ? this.analog.x : kAimX;

@@ -1319,15 +1319,15 @@
         ctx.restore();
       }
 
-      // Crisp BallSZN-Style Pixel Popups ("MÜKEMMEL!", "183 KM/H")
+      // Sleek, compact in-match popups (never block the court or ball!)
       for (const pop of popups) {
-        const p = this._projectToOverlay(pop.x, pop.y, pop.z);
+        const p = this._projectToOverlay(pop.x, pop.y, pop.z + 0.14);
         ctx.save();
-        ctx.globalAlpha = Math.max(0, Math.min(1, pop.life / 0.35));
-        ctx.font = `900 ${pop.big ? 22 : 16}px "Press Start 2P", monospace`;
+        ctx.globalAlpha = Math.max(0, Math.min(0.86, pop.life / 0.25));
+        ctx.font = `800 ${pop.big ? 13 : 11}px "Chakra Petch", sans-serif`;
         ctx.textAlign = 'center';
-        ctx.lineWidth = 5;
-        ctx.strokeStyle = '#020617';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(2,6,23,0.9)';
         ctx.strokeText(pop.text, p.x, p.y);
         ctx.fillStyle = pop.color;
         ctx.fillText(pop.text, p.x, p.y);
@@ -1342,34 +1342,34 @@
 
       if (banner && banner.timer > 0) {
         ctx.save();
-        ctx.globalAlpha = Math.max(0, Math.min(1, banner.timer / 0.25));
-        const bw = 380, bh = 40;
-        const bx = (W - bw) / 2, by = 14;
-        ctx.fillStyle = 'rgba(2,6,23,0.92)';
+        ctx.globalAlpha = Math.max(0, Math.min(0.92, banner.timer / 0.22));
+        const bw = 290, bh = 28;
+        const bx = (W - bw) / 2, by = 10;
+        ctx.fillStyle = 'rgba(2,6,23,0.82)';
         ctx.fillRect(bx, by, bw, bh);
         ctx.strokeStyle = banner.color || '#4ade80';
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 1.8;
         ctx.strokeRect(bx, by, bw, bh);
         ctx.fillStyle = banner.color || '#4ade80';
-        ctx.font = 'bold 16px "Press Start 2P", monospace';
+        ctx.font = '800 13px "Chakra Petch", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(banner.text, W / 2, by + 27);
+        ctx.fillText(banner.text, W / 2, by + 19);
         ctx.restore();
       }
 
-      // Serve Prompt positioned cleanly near top-center (never overlaps near player's feet!)
+      // Serve Prompt positioned cleanly near top-center (compact & unobtrusive)
       if (servingPrompt) {
-        const pw = 440, ph = 32;
-        const px = (W - pw) / 2, py = 64;
-        ctx.fillStyle = 'rgba(2,6,23,0.84)';
+        const pw = 340, ph = 26;
+        const px = (W - pw) / 2, py = 44;
+        ctx.fillStyle = 'rgba(2,6,23,0.78)';
         ctx.fillRect(px, py, pw, ph);
         ctx.strokeStyle = '#4ade80';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1.5;
         ctx.strokeRect(px, py, pw, ph);
         ctx.fillStyle = '#4ade80';
-        ctx.font = 'bold 14px "Chakra Petch", monospace';
+        ctx.font = '700 12px "Chakra Petch", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(servingPrompt, W / 2, py + 21);
+        ctx.fillText(servingPrompt, W / 2, py + 17);
       }
     }
 
